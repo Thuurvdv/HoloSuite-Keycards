@@ -1,0 +1,44 @@
+<form class="hsc-scanner">
+  <header class="hsc-reader-head">
+    <i class="fa-solid fa-fingerprint" aria-hidden="true"></i>
+    <div><small>{{localize "HOLOSECURITY.AccessControl"}}</small>
+      <h2>{{#if checkpointName}}{{checkpointName}}{{else}}{{localize "HOLOSECURITY.DoorNumber" id=wall}}{{/if}}</h2></div>
+  </header>
+  {{#if requirements}}
+    <div class="hsc-requirements">
+      <strong>{{localize "HOLOSECURITY.Minimum"}} {{level}}</strong>
+      <div class="hsc-reader-types">
+        {{#each requirements}}
+          <span style="--hsc-classification: {{accent}}"><i class="fa-solid {{icon}}" aria-hidden="true"></i> {{name}}</span>
+        {{/each}}
+      </div>
+    </div>
+  {{/if}}
+  {{#if available}}
+    <fieldset class="hsc-fields hsc-reader-fields" data-scanner-fields>
+      {{#if tokens}}
+        <label>{{localize "HOLOSECURITY.PresentedBy"}}
+          <select name="token">{{#each tokens}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        </label>
+      {{/if}}
+      {{#if cards}}
+        <fieldset class="hsc-reader-cards">
+          <legend>{{localize "HOLOSECURITY.Credential"}}</legend>
+          {{#each cards}}
+            <label class="hsc-reader-choice">
+              <input name="card" type="radio" value="{{id}}" required {{#if selected}}checked{{/if}}>
+              {{> hsc-credential variant="compact"}}
+            </label>
+          {{/each}}
+        </fieldset>
+        <button class="hsc-primary" type="submit" data-scan-button><i class="fa-solid fa-id-card" aria-hidden="true"></i> {{localize "HOLOSECURITY.Scan"}}</button>
+      {{else}}<p class="hsc-empty">{{#if token}}{{localize "HOLOSECURITY.Empty"}}{{else}}{{localize "HOLOSECURITY.NoToken"}}{{/if}}</p>{{/if}}
+    </fieldset>
+  {{/if}}
+  <div class="hsc-status {{#if result}}{{#if scanned}}is-granted{{else}}is-denied{{/if}}{{/if}}" role="status" aria-live="polite" aria-atomic="true">
+    {{#if result}}
+      {{#if scanned}}<strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i> {{localize "HOLOSECURITY.Granted"}}</strong>
+      {{else}}<strong><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> {{localize "HOLOSECURITY.Denied"}}</strong><span>{{reason}}</span>{{/if}}
+    {{else}}{{localize "HOLOSECURITY.Ready"}}{{/if}}
+  </div>
+</form>

@@ -1,0 +1,20 @@
+export const ID = "holosuite-security-cards";
+export const PATH = `modules/${ID}`;
+export const LOCK = "holoLock";
+export const CARD = "credential";
+export const TYPES = "accessTypes";
+export const PRESETS = "lockPresets";
+export const REGISTRY = "credentialRegistry";
+export const REQUEST = "scanRequest";
+export const RESPONSE = "scanResponse";
+export const key = name => `HOLOSECURITY.${name}`;
+export const t = (name, data) => data ? game.i18n.format(key(name), data) : game.i18n.localize(key(name));
+export const gmAuthority = () => game.users.activeGM
+  ?? game.users.filter(user => user.isGM && user.active).sort((a, b) => a.id.localeCompare(b.id))[0];
+export const owns = (actor, user) => actor?.testUserPermission(user, "OWNER") === true;
+export const isDoor = wall => wall?.door > CONST.WALL_DOOR_TYPES.NONE;
+export const lockOf = wall => isDoor(wall) ? wall.getFlag(ID, LOCK) : undefined;
+export const secured = wall => lockOf(wall)?.enabled === true && wall.ds === CONST.WALL_DOOR_STATES.LOCKED;
+export const validLevel = value => Number.isInteger(value) && value >= 0 && value <= 10;
+export const template = name => `${PATH}/templates/${name}.hbs`;
+export const render = (...args) => (foundry.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate)(...args);

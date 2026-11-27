@@ -1,0 +1,41 @@
+<fieldset class="hsc-door-config">
+  <legend>{{localize "HOLOSECURITY.Title"}}</legend>
+  {{#unless multiEdit}}
+  <div class="form-group"><label>{{localize "HOLOSECURITY.CheckpointName"}}</label>
+    <div class="form-fields"><input type="text" name="{{prefix}}.label" value="{{label}}" maxlength="60"
+      aria-label="{{localize "HOLOSECURITY.CheckpointName"}}"></div>
+  </div>
+  <div class="form-group"><label>{{localize "HOLOSECURITY.Enable"}}</label>
+    <div class="form-fields"><input type="checkbox" name="{{prefix}}.enabled" {{#if enabled}}checked{{/if}}></div>
+  </div>
+  <div class="form-group"><label>{{localize "HOLOSECURITY.Accepted"}}</label>
+    <div class="form-fields"><select name="{{prefix}}.typeId">
+      {{#each types}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select></div>
+  </div>
+  <div class="form-group"><label>{{localize "HOLOSECURITY.Minimum"}}</label>
+    <div class="form-fields"><input type="number" name="{{prefix}}.minimumClearance" data-dtype="Number" min="0" max="10" step="1" value="{{level}}" required></div>
+  </div>
+  <div class="form-group"><label>{{localize "HOLOSECURITY.Relock"}}</label>
+    <div class="form-fields"><input type="checkbox" name="{{prefix}}.autoRelock" {{#if autoRelock}}checked{{/if}}></div>
+  </div>
+  {{/unless}}
+  <div class="form-group"><label>{{localize "HOLOSECURITY.LockPresets"}}</label>
+    <div class="form-fields"><select data-hsc-preset aria-label="{{localize "HOLOSECURITY.LockPresets"}}">
+      <option value="">{{localize "HOLOSECURITY.ChoosePreset"}}</option>
+      {{#each presets}}<option value="{{id}}">{{name}}</option>{{/each}}
+    </select></div>
+  </div>
+  {{#unless multiEdit}}
+  <div class="form-group"><label>{{localize "HOLOSECURITY.PresetName"}}</label>
+    <div class="form-fields"><input type="text" data-hsc-preset-name maxlength="60"
+      aria-label="{{localize "HOLOSECURITY.PresetName"}}"></div>
+  </div>
+  <div class="hsc-preset-actions">
+    <button type="button" data-hsc-preset-action="load" disabled>{{localize "HOLOSECURITY.LoadPreset"}}</button>
+    <button type="button" data-hsc-preset-action="save">{{localize "HOLOSECURITY.SavePreset"}}</button>
+    <button type="button" data-hsc-preset-action="delete" disabled>{{localize "HOLOSECURITY.DeletePreset"}}</button>
+  </div>
+  {{/unless}}
+  <button type="button" data-hsc-preset-action="bulk" disabled>{{localize "HOLOSECURITY.BulkPreset"}}</button>
+</fieldset>

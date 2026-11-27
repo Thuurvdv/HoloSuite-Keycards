@@ -1,0 +1,13 @@
+{
+  "id": "holosuite-security-cards",
+  "title": "HoloSuite Security Cards",
+  "description": "Actor security credentials and electronic locks for native Foundry doors.",
+  "version": "1.1.0",
+  "compatibility": { "minimum": "12", "verified": "14", "maximum": "14" },
+  "authors": [{ "name": "Mage Tower Studios", "email": "Magetowerfoundry@gmail.com" }],
+  "esmodules": ["scripts/main.mjs"],
+  "styles": ["styles/security-cards.css"],
+  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
+  "relationships": { "requires": [{ "id": "holosuite-core", "type": "module", "compatibility": { "minimum": "1.0.0" } }] },
+  "readme": "README.md"
+}

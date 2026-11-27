@@ -1,0 +1,38 @@
+import { template } from "./constants.mjs";
+
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const Base = HandlebarsApplicationMixin(ApplicationV2);
+let credentialPartial;
+export const loadSecurityTemplates = () => credentialPartial ??=
+  (foundry.applications?.handlebars?.loadTemplates ?? globalThis.loadTemplates)({
+    "hsc-credential": template("credential"), "hsc-door-references": template("door-references")
+  })
+    .catch(error => { credentialPartial = undefined; throw error; });
+export const choices = (entries, id) => entries.map(item => ({ ...item, selected: item.id === id }));
+export const cardView = card => ({ ...card, image: card.imagePath });
+
+export class SecurityWindow extends Base {
+  static DEFAULT_OPTIONS = {
+    classes: ["hsc-window"], window: { resizable: true }
+  };
+
+  _onRender(context, options) {
+    super._onRender(context, options);
+    for (const image of this.element.querySelectorAll("[data-card-image], [data-portrait-image]")) {
+      image.addEventListener("error", () => { image.hidden = true; });
+      if (image.getAttribute("src") && image.complete && !image.naturalWidth) image.hidden = true;
+    }
+  }
+
+  async perform(control, operation) {
+    if (this.busy) return;
+    this.busy = true;
+    if (control) control.disabled = true;
+    try { await operation(); }
+    catch (error) { ui.notifications.error(error.message); }
+    finally {
+      this.busy = false;
+      if (control) control.disabled = false;
+    }
+  }
+}
