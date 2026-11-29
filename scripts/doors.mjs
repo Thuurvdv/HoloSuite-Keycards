@@ -1,9 +1,9 @@
-import { gmAuthority, ID, LOCK, PATH, isDoor, lockOf, render, secured, t, template, validLevel } from "./constants.mjs";
+import { DATA_SCOPE, gmAuthority, ID, LOCK, PATH, isDoor, lockOf, render, secured, t, template, validLevel } from "./constants.mjs";
 import { applyPreset, deletePreset, presets, savePreset, typeExists, types } from "./store.mjs";
 import { tokenEligible } from "./authorization.mjs";
 import { requestDoor, serializeWall } from "./transport.mjs";
 
-const flagPath = `flags.${ID}.${LOCK}`;
+const flagPath = `flags.${DATA_SCOPE}.${LOCK}`;
 const rendering = new WeakMap();
 let texture;
 
@@ -128,21 +128,21 @@ function wallForm(app, html) {
 
 function configure(wall, changes) {
   const patch = foundry.utils.expandObject(changes);
-  const scope = patch.flags?.[ID];
+  const scope = patch.flags?.[DATA_SCOPE];
   const form = scope?.[LOCK];
   const current = lockOf(wall);
   const states = CONST.WALL_DOOR_STATES;
   const nextDoor = Number(patch.door ?? wall.door);
   if (nextDoor === CONST.WALL_DOOR_TYPES.NONE && current?.enabled) {
-    foundry.utils.setProperty(changes, `flags.${ID}.-=${LOCK}`, null);
+    foundry.utils.setProperty(changes, `flags.${DATA_SCOPE}.-=${LOCK}`, null);
     return;
   }
   if (!form) return;
   // Foundry supplies expanded document changes to preUpdateWall.
   const enabled = form.enabled ?? current?.enabled ?? false;
   if (!enabled) {
-    delete changes.flags[ID][LOCK];
-    if (current) changes.flags[ID][`-=${LOCK}`] = null;
+    delete changes.flags[DATA_SCOPE][LOCK];
+    if (current) changes.flags[DATA_SCOPE][`-=${LOCK}`] = null;
     return;
   }
   const typeId = form.typeId ?? form.acceptedTypeIds?.[0] ?? current?.acceptedTypeIds?.[0];
@@ -155,7 +155,7 @@ function configure(wall, changes) {
   const label = String(form.label ?? current?.label ?? "").trim().slice(0, 60);
   const changed = !current?.enabled || current.acceptedTypeIds?.[0] !== typeId
     || current.minimumClearance !== minimumClearance || current.autoRelock !== autoRelock;
-  changes.flags[ID][LOCK] = { enabled: true, acceptedTypeIds: [typeId], minimumClearance,
+  changes.flags[DATA_SCOPE][LOCK] = { enabled: true, acceptedTypeIds: [typeId], minimumClearance,
     autoRelock, label };
   if (changed) changes.ds = states.LOCKED;
 }
@@ -172,7 +172,7 @@ export function registerDoorHooks() {
     return configure(wall, changes);
   });
   Hooks.on("updateWall", (wall, changes, _options, userId) => {
-    if (changes.flags?.[ID] && !("ds" in changes) && !("door" in changes) && isDoor(wall)) {
+    if (changes.flags?.[DATA_SCOPE] && !("ds" in changes) && !("door" in changes) && isDoor(wall)) {
       void wall.object?.doorControl?.draw();
     }
     // Also secure a door closed by Foundry's normal player update path, such as a macro.

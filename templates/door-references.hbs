@@ -1,26 +1,34 @@
+{{#*inline "doorList"}}
+  <ul class="hsc-door-scenes" aria-label="{{localize "HOLOSECURITY.CompatibleDoors" count=count}}">
+    {{#each groups}}
+      <li class="hsc-door-scene">
+        <span class="hsc-scene-name">{{name}}</span>
+        <ul>
+          {{#each doors}}
+            <li>
+              <span>{{name}}</span>
+              {{#if ../canLocate}}
+                <button type="button" class="hsc-quiet hsc-locate" data-command="locateDoor" data-scene="{{sceneId}}" data-id="{{id}}"
+                  title="{{localize "HOLOSECURITY.LocateDoor"}}" aria-label="{{localize "HOLOSECURITY.FocusNamedDoor" door=name}}">
+                  <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+                </button>
+              {{/if}}
+            </li>
+          {{/each}}
+        </ul>
+      </li>
+    {{/each}}
+  </ul>
+{{/inline}}
 {{#if groups}}
-  <details class="hsc-linked-doors" {{#if expanded}}open{{/if}}>
-    <summary>{{localize "HOLOSECURITY.CompatibleDoors" count=count}}</summary>
-    <ul class="hsc-door-scenes">
-      {{#each groups}}
-        <li><strong>{{name}}</strong>
-          <ul>
-            {{#each doors}}
-              <li>
-                <span>{{name}}</span>
-                {{#if ../canLocate}}
-                  <button type="button" data-command="locateDoor" data-scene="{{sceneId}}" data-id="{{id}}"
-                    title="{{localize "HOLOSECURITY.LocateDoor"}}" aria-label="{{localize "HOLOSECURITY.FocusNamedDoor" door=name}}">
-                    <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
-                  </button>
-                {{/if}}
-              </li>
-            {{/each}}
-          </ul>
-        </li>
-      {{/each}}
-    </ul>
-  </details>
+  {{#if expanded}}
+    {{> doorList}}
+  {{else}}
+    <details class="hsc-linked-doors">
+      <summary>{{localize "HOLOSECURITY.CompatibleDoors" count=count}}</summary>
+      {{> doorList}}
+    </details>
+  {{/if}}
 {{else}}
   <small class="hsc-linked-doors">{{localize "HOLOSECURITY.NoCompatibleDoors"}}</small>
 {{/if}}

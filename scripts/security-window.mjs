@@ -1,19 +1,22 @@
 import { template } from "./constants.mjs";
+import { cardImage } from "./images.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const Base = HandlebarsApplicationMixin(ApplicationV2);
 let credentialPartial;
 export const loadSecurityTemplates = () => credentialPartial ??=
   (foundry.applications?.handlebars?.loadTemplates ?? globalThis.loadTemplates)({
-    "hsc-credential": template("credential"), "hsc-door-references": template("door-references")
+    "hsc-credential": template("credential"), "hsc-door-references": template("door-references"),
+    "hsc-card-face": template("card-face"), "hsc-card-designer": template("card-designer"),
+    "hsc-scan-controls": template("scanner")
   })
     .catch(error => { credentialPartial = undefined; throw error; });
 export const choices = (entries, id) => entries.map(item => ({ ...item, selected: item.id === id }));
-export const cardView = card => ({ ...card, image: card.imagePath });
+export const cardView = card => ({ ...card, image: cardImage(card) });
 
 export class SecurityWindow extends Base {
   static DEFAULT_OPTIONS = {
-    classes: ["hsc-window"], window: { resizable: true }
+    classes: ["hsc-window", "hsc-workspace"], window: { resizable: true, minimizable: false }
   };
 
   _onRender(context, options) {

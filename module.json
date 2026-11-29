@@ -1,6 +1,6 @@
 {
-  "id": "holosuite-security-cards",
-  "title": "HoloSuite Security Cards",
+  "id": "holosuite-keycards",
+  "title": "HoloSuite Keycards",
   "description": "Actor security credentials and electronic locks for native Foundry doors.",
   "version": "1.1.0",
   "compatibility": { "minimum": "12", "verified": "14", "maximum": "14" },

@@ -1,0 +1,43 @@
+<section class="hsc-wallet-scroll" aria-label="{{localize "HOLOSECURITY.Title"}}" tabindex="-1">
+  <div class="hsc-wallet-body {{#if faces}}hsc-wallet-body--filled{{/if}}">
+    {{#if faces}}
+      <svg class="hsc-wallet-back" viewBox="0 0 344 190" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="1" y="1" width="342" height="188" rx="18" fill="#182022" stroke="#58686a" vector-effect="non-scaling-stroke"/>
+      </svg>
+    {{/if}}
+    {{#each faces}}
+      <div class="hsc-wallet-slot" data-wallet-slot="{{id}}">
+        <div class="hsc-wallet-slip">
+          <div class="hsc-wallet-slide">
+            <button type="button" class="hsc-wallet-card" data-wallet-card aria-label="{{name}}" aria-expanded="false" {{#if description}}title="{{description}}"{{/if}}>
+              {{> hsc-card-face}}
+            </button>
+            {{#if @root.canUpload}}
+              <button type="button" class="hsc-wallet-art" data-personal-art title="{{localize "HOLOSECURITY.UploadPersonalImage"}}" aria-label="{{localize "HOLOSECURITY.UploadPersonalImage"}}" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 14v6h16v-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <input type="file" accept="{{@root.imageAccept}}" data-personal-file hidden>
+            {{/if}}
+          </div>
+        </div>
+        <svg class="hsc-wallet-pocket" viewBox="0 0 344 22" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M1 1Q11 9 32 9H312Q333 9 343 1V22H1Z" fill="#283235"/>
+          <path d="M1 1Q11 9 32 9H312Q333 9 343 1" fill="none" stroke="#627071"/>
+        </svg>
+      </div>
+    {{/each}}
+    <div class="hsc-wallet-front">
+      <svg viewBox="0 0 344 110" aria-hidden="true">
+        <path d="M1 1Q11 11 32 11H312Q333 11 343 1V89Q343 109 323 109H21Q1 109 1 89Z" fill="#202a2d" stroke="#58686a"/>
+        <path d="M7 12V88Q7 103 22 103H322Q337 103 337 88V12" fill="none" stroke="#788686" stroke-opacity=".58" stroke-dasharray="2 3"/>
+        <text x="172" y="{{#if scanner}}33{{else if faces}}63{{else}}52{{/if}}" class="hsc-wallet-imprint" text-anchor="middle">{{localize "HOLOSECURITY.Title"}}</text>
+        {{#unless scanner}}{{#unless faces}}<text x="172" y="75" class="hsc-wallet-empty" text-anchor="middle">{{empty}}</text>{{/unless}}{{/unless}}
+      </svg>
+      {{#unless scanner}}{{#unless faces}}<span class="hsc-sr-only">{{empty}}</span>{{/unless}}{{/unless}}
+      <button type="button" class="hsc-wallet-close" data-wallet-close aria-label="{{localize "HOLOSECURITY.CloseWallet"}}" title="{{localize "HOLOSECURITY.CloseWallet"}}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      {{#if scanner}}{{> hsc-scan-controls}}{{/if}}
+    </div>
+  </div>
+</section>

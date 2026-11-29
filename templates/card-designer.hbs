@@ -1,0 +1,37 @@
+<section class="hsc-designer">
+  {{#if face}}
+    <form class="hsc-designer-form" data-form="design">
+      <div class="hsc-designer-preview">
+        {{> hsc-card-face face}}
+        <p>{{localize "HOLOSECURITY.DesignHelp"}}</p>
+      </div>
+      <div class="hsc-designer-controls">
+        <label>{{localize "HOLOSECURITY.DesignCard"}}<select name="designCard">
+          {{#each cards}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+        </select></label>
+        <label>{{localize "HOLOSECURITY.Image"}}<input name="image" maxlength="1024" value="{{face.imagePath}}"></label>
+        <div class="hsc-designer-actions">
+          <button type="button" data-command="browse">{{localize "HOLOSECURITY.Browse"}}</button>
+          {{#if canUpload}}
+            <button type="button">{{localize "HOLOSECURITY.UploadImage"}}</button>
+            <input type="file" accept="{{imageAccept}}" data-upload-image hidden>
+          {{/if}}
+        </div>
+        <fieldset class="hsc-designer-labels">
+          <legend>{{localize "HOLOSECURITY.CardLabels"}}</legend>
+          {{#each face.labels}}
+            <div class="hsc-designer-label">
+              <label><input type="checkbox" name="{{key}}Visible" {{#if visible}}checked{{/if}}> {{label}}</label>
+              <input type="number" name="{{key}}X" aria-label="{{localize "HOLOSECURITY.LabelX" label=label}}" title="{{localize "HOLOSECURITY.LabelX" label=label}}" min="0" max="{{../cardWidth}}" value="{{x}}" required>
+              <input type="number" name="{{key}}Y" aria-label="{{localize "HOLOSECURITY.LabelY" label=label}}" title="{{localize "HOLOSECURITY.LabelY" label=label}}" min="0" max="{{../cardHeight}}" value="{{y}}" required>
+            </div>
+          {{/each}}
+        </fieldset>
+        <button type="submit" class="hsc-primary">{{localize "HOLOSECURITY.SaveDesign"}}</button>
+      </div>
+    </form>
+  {{else}}
+    <p class="hsc-empty">{{localize "HOLOSECURITY.DesignNeedsCard"}}</p>
+    <button type="button" data-command="tab" data-id="cards">{{localize "HOLOSECURITY.Cards"}}</button>
+  {{/if}}
+</section>

@@ -1,4 +1,4 @@
-import { ID, lockOf, t, validLevel } from "./constants.mjs";
+import { DATA_SCOPE, lockOf, t, validLevel } from "./constants.mjs";
 
 let byType;
 
@@ -49,10 +49,10 @@ export function watchDoorReferences(onChange) {
     scheduled = true;
     queueMicrotask(() => { scheduled = false; onChange(); });
   };
-  const flagScope = `flags.${ID}`;
+  const flagScope = `flags.${DATA_SCOPE}`;
   for (const event of ["createWall", "deleteWall", "createScene", "deleteScene"]) Hooks.on(event, invalidate);
   Hooks.on("updateWall", (_wall, changes) => {
-    if ("door" in changes || changes.flags?.[ID]
+    if ("door" in changes || changes.flags?.[DATA_SCOPE]
       || Object.keys(changes).some(key => key === flagScope || key.startsWith(`${flagScope}.`))) invalidate();
   });
   Hooks.on("updateScene", (_scene, changes) => { if ("name" in changes || "walls" in changes) invalidate(); });

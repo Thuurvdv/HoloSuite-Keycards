@@ -1,6 +1,6 @@
-import { gmAuthority, lockOf, owns, secured, validLevel } from "./constants.mjs";
+import { CARD, dataFlag, gmAuthority, lockOf, owns, secured, validLevel } from "./constants.mjs";
 import { cardDocument, typeExists } from "./store.mjs";
-import { CARD, ID } from "./constants.mjs";
+import { actorHasCredential } from "./inventory.mjs";
 
 export function withinReach(scene, token, wall) {
   const [ax, ay, bx, by] = wall.c;
@@ -30,7 +30,7 @@ export function tokenEligible(user, scene, token, wall) {
 }
 
 export function checkCredential(card, actorId, lock) {
-  if (!card?.actorIds.includes(actorId)) return "Unassigned";
+  if (!actorHasCredential(card, actorId)) return "Unassigned";
   if (!lock.acceptedTypeIds?.includes(card.typeId) || !typeExists(card.typeId)) return "WrongType";
   if (!validLevel(card.level) || !validLevel(lock.minimumClearance) || card.level < lock.minimumClearance) {
     return "LowClearance";
@@ -40,7 +40,7 @@ export function checkCredential(card, actorId, lock) {
 
 export function checkActorKeycard(user, actorId, cardId, lock) {
   if (!user?.active || !owns(game.actors.get(actorId), user)) return "Unassigned";
-  return checkCredential(cardDocument(cardId)?.getFlag(ID, CARD), actorId, lock);
+  return checkCredential(dataFlag(cardDocument(cardId), CARD), actorId, lock);
 }
 
 export async function authorize(request, user) {
@@ -61,7 +61,7 @@ export async function authorize(request, user) {
     return updated?.ds === states.LOCKED ? "Closed" : "DoorUnavailable";
   }
   if (!secured(wall)) return "DoorUnavailable";
-  const card = cardDocument(cardId)?.getFlag(ID, CARD);
+  const card = dataFlag(cardDocument(cardId), CARD);
   const result = checkCredential(card, token.actorId, lock);
   if (result !== "Granted") return result;
   const updated = await wall.update({ ds: states.OPEN });

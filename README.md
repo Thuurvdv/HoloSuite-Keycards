@@ -1,14 +1,24 @@
-# HoloSuite Security Cards
+# HoloSuite Keycards
 
-HoloSuite Security Cards adds reusable Actor credentials and electronic locks to native Foundry doors. The HoloSuite Core launcher calls the app **HoloAccess**.
+HoloSuite Keycards adds reusable Actor credentials and electronic locks to native Foundry doors. The HoloSuite Core launcher calls the app **HoloAccess**.
 
 ## Install and use
 
-1. Copy the `holosuite-security-cards` directory to Foundry's `Data/modules`, alongside HoloSuite Core. Enable both modules in the world. The module runs directly from its shipped scripts.
+1. Copy the `holosuite-keycards` directory to Foundry's `Data/modules`, alongside HoloSuite Core. Enable both modules in the world. Existing worlds keep their card and lock data after enabling the renamed package.
 2. Open **HoloAccess** in the launcher. In **Access Types**, use **New access type** to choose a name, accent color, and icon. Use the row actions to edit or delete existing types. The manager reports dependencies when a type is in use. In **Cards**, create a credential with an access type and clearance from 0 through 10. The **Usage** section lists assigned actors and doors the credential's type and clearance satisfy.
-3. In **Assignments**, select a player-owned actor and use **Assign credential** to search for and issue an existing card. Turn on **Include other Actors** to include any world actor. Each assigned card lists compatible doors by scene. **Revoke credential** removes that actor's assignment. Assignments apply to linked and unlinked tokens of the world actor. Editing a definition updates every wallet. Deleting it removes all assignments.
+3. In **Assignments**, select a player-owned actor and use **Assign card** to search for and issue an existing card. Turn on **Include other Actors** to include any world actor. Each assigned card lists compatible doors by scene. **Revoke** in the card's actions menu removes that actor's assignment. Assignments apply to linked and unlinked tokens of the world actor. Editing a definition updates every wallet. Deleting it removes all assignments.
 4. Open a door's regular wall sheet. Enable **HoloLock**, optionally enter a **Checkpoint name**, choose the accepted type and minimum clearance, then save. Enabling the lock sets the native door state to Locked. Disabling it leaves the selected native door state in place.
-5. A player controls a nearby owned token and left-clicks the secured door's reader. Select a credential and choose **Scan Card**. The reader shows the result as soon as the GM responds. Successful scans open the door and dismiss the reader after brief feedback. **My Cards** opens the player's credential wallet.
+5. A player controls a nearby owned token and left-clicks the secured door's reader. Choose a card from the wallet, then select **Scan**. The reader shows the result as soon as the GM responds. Successful scans open the door and dismiss the wallet after brief feedback. **My Cards** opens the same wallet from HoloAccess.
+
+## Inventory-linked cards and artwork
+
+In **Card Designer**, select a saved card. Choose **Upload image** for custom artwork or **Browse** for an existing file. Drag the name, access type, and clearance labels into place or enter their X and Y coordinates. Uncheck any label to hide it, then choose **Save design**. Hiding a label only affects the card face.
+
+The player wallet shows the top edge of each card. Hover over a card or focus it with Tab to slide it out. Click or tap to keep it open. Players with Foundry’s file upload permission can then use the upload icon on the card to choose personal artwork.
+
+Drop a Foundry item onto the **Inventory item** field and save the card. Give the actor that item or a copy from the same source. The card appears while a matching item is in the world actor’s inventory. Removing the last copy revokes access for doors and Terminal. Unlinking the item restores the card’s previous manual assignments.
+
+This uses Foundry’s embedded Item documents and source UUIDs across systems. It checks for item documents on world actors. System-specific quantity fields and inventories on unlinked tokens are outside this rule.
 
 ## Terminal login
 

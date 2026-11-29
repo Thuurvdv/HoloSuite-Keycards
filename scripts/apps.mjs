@@ -1,8 +1,11 @@
-import { lockOf, owns, t, template } from "./constants.mjs";
-import { assignCard, cards, deleteCard, deleteType, saveCard, saveType, typeDependencies, types, validImagePath } from "./store.mjs";
+import { lockOf, t, template } from "./constants.mjs";
+import { assignCard, cards, deleteCard, deleteType, saveCard, saveCardDesign, saveType, typeDependencies, types, validImagePath } from "./store.mjs";
 import { classificationIcons, classificationStyle } from "./classifications.mjs";
 import { compatibleDoors } from "./references.mjs";
+import { canUploadImage, filePicker, imageAccept, uploadCardImage } from "./images.mjs";
+import { resolveLinkedItem } from "./inventory.mjs";
 import { cardView, choices, loadSecurityTemplates, SecurityWindow } from "./security-window.mjs";
+import { bindDesigner, CARD_HEIGHT, CARD_WIDTH, cardFace, readDesign } from "./card-design.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 const actors = (include = () => true) => game.actors.contents.filter(include).sort((a, b) => a.name.localeCompare(b.name));
@@ -10,8 +13,8 @@ const formState = form => JSON.stringify([...new FormData(form)]);
 
 export class CredentialsApp extends SecurityWindow {
   static DEFAULT_OPTIONS = { id: "hsc-credentials",
-    position: { width: 940, height: 690 } };
-  static PARTS = { body: { template: template("credentials"), scrollable: [".hsc-index", ".hsc-editor", ".hsc-wallet", ".hsc-type-screen"] } };
+    position: { width: 820, height: 590 } };
+  static PARTS = { body: { template: template("credentials"), scrollable: [".hsc-index", ".hsc-editor", ".hsc-type-screen", ".hsc-designer"] } };
 
   tab = "cards";
   selection = null;
@@ -21,27 +24,28 @@ export class CredentialsApp extends SecurityWindow {
   typeId = "";
   editingType = false;
 
-  get title() { return t(game.user.isGM ? "Manager" : "MyCards"); }
+  get title() { return t("Manager"); }
 
   async _prepareContext() {
     await loadSecurityTemplates();
-    const base = { gm: game.user.isGM };
-    if (!base.gm) {
-      const visibleCards = cards().map(cardView);
-      return { ...base, wallet: actors(actor => owns(actor, game.user))
-        .map(actor => ({ name: actor.name, img: actor.img,
-          cards: visibleCards.filter(card => card.actorIds.includes(actor.id)) })) };
-    }
+    const base = { canUpload: canUploadImage(), imageAccept };
 
     const access = types();
     const all = cards().map(cardView);
+    if (this.tab === "designer") {
+      const card = all.find(item => item.id === this.selection) ?? all[0];
+      this.selection = card?.id ?? "";
+      return { ...base, designer: true, face: card && cardFace(card),
+        cards: choices(all, card?.id), cardWidth: CARD_WIDTH, cardHeight: CARD_HEIGHT };
+    }
     if (this.tab === "types") {
       const accessType = access.find(type => type.id === this.typeId);
       const draftType = accessType ?? classificationStyle();
       const icons = Object.entries(classificationIcons).map(([id, label]) => ({ id, label: t(label) }));
       return { ...base, typeEditor: true, accessType, draftType, editingType: this.editingType,
         icons: choices(icons, draftType.icon),
-        access: access.map(type => ({ ...type, count: all.filter(card => card.typeId === type.id).length })) };
+        access: access.map(type => ({ ...type, editing: this.editingType && type.id === this.typeId,
+          count: all.filter(card => card.typeId === type.id).length })) };
     }
 
     const references = card => compatibleDoors(card, access.some(type => type.id === card.typeId), globalThis.canvas?.scene?.id);
@@ -55,7 +59,7 @@ export class CredentialsApp extends SecurityWindow {
       if (actor) {
         for (const card of all) {
           const target = card.actorIds.includes(actor.id) ? assigned : available;
-          target.push(card);
+          if (target === assigned || !card.itemLink) target.push(card);
         }
       }
       const assignedWithDoors = assigned.map(card => ({ ...card, doors: references(card) }));
@@ -74,8 +78,7 @@ export class CredentialsApp extends SecurityWindow {
     const card = all.find(item => item.id === this.selection);
     if (!card) this.selection = "";
     const defaultType = access[0];
-    const draft = card ?? { name: "", type: defaultType?.name, level: 0,
-      ...classificationStyle(defaultType?.id, defaultType) };
+    const draft = card ?? { level: 0 };
     const entries = all.map(item => {
       const search = `${item.name} ${item.type} ${item.level}`;
       return { ...item, selected: item.id === this.selection, search, filtered: !search.toLowerCase().includes(query) };
@@ -84,14 +87,41 @@ export class CredentialsApp extends SecurityWindow {
       .sort((a, b) => a.name.localeCompare(b.name));
     return { ...base, cardEditor: true, card, draft, entries, assignedActors, query: this.query,
       doors: card && references(card),
-      cardTypes: choices(access, card?.typeId ?? defaultType?.id),
-      imagePath: card?.image };
+      cardTypes: choices(access, card?.typeId ?? defaultType?.id) };
   }
 
   _onRender(context, options) {
     super._onRender(context, options);
-    if (!game.user.isGM) return;
     const root = this.element.querySelector(".hsc-main");
+    const designer = root.querySelector('[data-form="design"]');
+    if (designer) {
+      this.savedDesignState = formState(designer);
+      bindDesigner(designer, validImagePath);
+      designer.elements.designCard.addEventListener("change", async () => {
+        const select = designer.elements.designCard;
+        const next = select.value;
+        select.value = this.selection;
+        await this.perform(null, async () => {
+          if (!await this.discardDraft()) return;
+          this.selection = next;
+          await this.render();
+          this.element.querySelector('[name="designCard"]')?.focus();
+        });
+      });
+    }
+    for (const input of root.querySelectorAll("[data-upload-image]")) {
+      const control = input.previousElementSibling;
+      control.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        const file = input.files[0];
+        input.value = "";
+        if (!file) return;
+        void this.perform(control, async () => {
+          input.form.elements.image.value = await uploadCardImage(file);
+          input.form.elements.image.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      });
+    }
     const search = root.querySelector("[data-index-search]");
     const filter = () => {
       this.query = search.value;
@@ -108,6 +138,14 @@ export class CredentialsApp extends SecurityWindow {
       filter();
     }
     const pickerSearch = root.querySelector("[data-picker-search]");
+    const pickerToggle = root.querySelector("[data-picker-toggle]");
+    const picker = root.querySelector(".hsc-picker");
+    const setPicker = open => {
+      picker.hidden = !open;
+      pickerToggle.setAttribute("aria-expanded", String(open));
+      (open ? pickerSearch : pickerToggle).focus();
+    };
+    pickerToggle?.addEventListener("click", () => setPicker(picker.hidden));
     pickerSearch?.addEventListener("input", () => {
       const query = pickerSearch.value.trim().toLowerCase();
       const options = root.querySelectorAll("[data-picker-option]");
@@ -120,9 +158,23 @@ export class CredentialsApp extends SecurityWindow {
       void this.render();
     });
     root.addEventListener("click", event => {
+      for (const menu of root.querySelectorAll("[data-row-actions][open]")) {
+        if (!menu.contains(event.target)) menu.open = false;
+      }
       const control = event.target.closest("button[data-command]");
       if (!control) return;
       void this.perform(control, () => this.command(control));
+    });
+    root.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      const menu = root.querySelector("[data-row-actions][open]");
+      if (menu) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+      } else if (picker && !picker.hidden) setPicker(false);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
     });
     root.addEventListener("submit", event => {
       event.preventDefault();
@@ -134,6 +186,7 @@ export class CredentialsApp extends SecurityWindow {
         form.inert = true;
         try {
           if (form.dataset.form === "card") this.selection = await saveCard(this.selection, values);
+          if (form.dataset.form === "design") await saveCardDesign(this.selection, values.image, readDesign(form));
           if (form.dataset.form === "type") {
             this.typeId = await saveType(this.typeId, values);
             this.editingType = false;
@@ -152,41 +205,47 @@ export class CredentialsApp extends SecurityWindow {
     this.savedFormState = form ? formState(form) : undefined;
     if (form && options.hscDraft) {
       for (const [name, value] of options.hscDraft) form.elements[name].value = value;
-      this.preview(form);
+      this.syncLinkedItem(form);
     }
-    form?.addEventListener("input", () => this.preview(form));
+    form?.querySelector("[data-item-drop]").addEventListener("dragover", event => {
+      if (event.dataTransfer.types.includes("text/plain")) event.preventDefault();
+    });
+    form?.querySelector("[data-item-drop]").addEventListener("drop", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const editor = foundry.applications.ux?.TextEditor?.implementation ?? globalThis.TextEditor;
+      const data = editor.getDragEventData(event);
+      void this.perform(null, async () => {
+        const item = await resolveLinkedItem(data?.type === "Item" ? data.uuid : undefined);
+        form.elements.itemUuid.value = item.uuid;
+        form.elements.itemName.value = item.name;
+        if (!form.elements.name.value) form.elements.name.value = item.name.slice(0, 100);
+        this.syncLinkedItem(form);
+      });
+    });
+    form?.querySelector("[data-unlink-item]").addEventListener("click", () => {
+      form.elements.itemUuid.value = "";
+      form.elements.itemName.value = "";
+      this.syncLinkedItem(form);
+    });
   }
 
   refreshReferences() {
-    if (!this.rendered || this.busy || this.tab === "types") return;
+    if (!this.rendered || this.busy || ["types", "designer"].includes(this.tab)) return;
     const form = this.element.querySelector('[data-form="card"]');
     const hscDraft = form && formState(form) !== this.savedFormState ? [...new FormData(form)] : undefined;
     return this.render({ hscDraft });
   }
 
-  preview(form) {
-    const preview = this.element.querySelector("[data-preview]");
-    preview.querySelector("[data-card-name]").textContent = form.elements.name.value || t("NewCard");
-    const type = types().find(entry => entry.id === form.elements.typeId.value);
-    const style = classificationStyle(type?.id, type);
-    preview.querySelector("[data-card-type]").textContent = type?.name ?? t("Unavailable");
-    preview.querySelector("[data-credential]").style.setProperty("--hsc-classification", style.accent);
-    for (const icon of preview.querySelectorAll("[data-card-icon]")) icon.className = `fa-solid ${style.icon}`;
-    preview.querySelector("[data-card-level]").textContent = form.elements.level.value || "0";
-    const description = preview.querySelector("[data-card-description]");
-    description.textContent = form.elements.description.value;
-    description.hidden = !description.textContent;
-    const image = preview.querySelector("[data-card-image]");
-    const path = form.elements.image.value.trim();
-    const src = validImagePath(path) ? path : "";
-    if ((image.getAttribute("src") ?? "") !== src) {
-      image.hidden = !src;
-      if (src) image.src = src;
-      else image.removeAttribute("src");
-    }
+  syncLinkedItem(form) {
+    const item = form.elements.itemName.value;
+    form.querySelector("[data-item-label]").textContent = item || t("DropLinkedItem");
+    form.querySelector("[data-unlink-item]").hidden = !form.elements.itemUuid.value;
   }
 
   async discardDraft() {
+    const design = this.element?.querySelector('[data-form="design"]');
+    if (design) return formState(design) === this.savedDesignState || await this.confirm("DiscardDraft");
     const form = this.element?.querySelector('[data-form="card"]');
     return !form || formState(form) === this.savedFormState || await this.confirm("DiscardDraft");
   }
@@ -251,14 +310,16 @@ export class CredentialsApp extends SecurityWindow {
     }
     if (command === "browse") {
       const input = this.element.querySelector('[name="image"]');
-      const Picker = foundry.applications.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+      const Picker = filePicker();
       new Picker({ type: "image", current: input.value, callback: path => {
         if (!input.isConnected) return;
         input.value = path;
-        this.preview(input.form);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
       } }).browse();
       return;
     }
     await this.render();
+    if (command === "selectType") this.element.querySelector('[data-form="type"] [name="name"]')?.focus();
+    if (command === "assign") this.element.querySelector("[data-picker-toggle]")?.focus();
   }
 }

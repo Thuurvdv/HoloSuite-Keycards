@@ -1,5 +1,6 @@
 import { gmAuthority, ID, owns, t } from "./constants.mjs";
 import { CredentialsApp } from "./apps.mjs";
+import { WalletApp } from "./wallet.mjs";
 import { ScannerApp } from "./scanner.mjs";
 import { cards, registerSettings, reconcileOwnership, types, watchCards } from "./store.mjs";
 import { checkActorKeycard } from "./authorization.mjs";
@@ -16,7 +17,7 @@ function start(api) {
   started = true;
   api.registerApp({ id: ID, title: t("Launcher"), description: t("LauncherDescription"),
     icon: "fa-solid fa-id-card", playerVisible: true, premium: false, open: () => {
-      app ??= new CredentialsApp(game.user.isGM ? {} : { position: { width: 640, height: 480 } });
+      app ??= game.user.isGM ? new CredentialsApp() : new WalletApp();
       if (app.rendered) { app.bringToFront(); return app; }
       return app.render({ force: true });
     } });
@@ -32,6 +33,7 @@ function start(api) {
   };
   Hooks.on(`${ID}.changed`, () => {
     if (app?.rendered && !game.user.isGM) void app.render();
+    if (game.user.isGM && app?.tab === "assignments") void app.refreshReferences()?.catch(error => console.error(ID, error));
     void scanner?.refresh()?.catch(error => console.error(ID, error));
   });
   startTransport();

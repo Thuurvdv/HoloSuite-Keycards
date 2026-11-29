@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ID, LOCK, PRESETS, REQUEST, REGISTRY, TYPES } from "../scripts/constants.mjs";
+import { readFile } from "node:fs/promises";
+import { CARD, DATA_SCOPE, ID, LOCK, lockOf, PRESETS, REQUEST, REGISTRY, template, TYPES } from "../scripts/constants.mjs";
 import { authorize, checkActorKeycard, checkCredential, tokenEligible, withinReach } from "../scripts/authorization.mjs";
 import { applyPreset, deletePreset, presets, savePreset } from "../scripts/store.mjs";
 import { authenticatedRequest, serializeWall } from "../scripts/transport.mjs";
@@ -11,7 +12,7 @@ const user = { id: id("u"), active: true, viewedScene: id("s"), can: () => true 
 const lock = { enabled: true, autoRelock: true, acceptedTypeIds: ["engineering"], minimumClearance: 4 };
 const actor = { testUserPermission: requester => requester.id === user.id };
 const token = { actor, actorId: id("a"), x: 100, y: 100, width: 1, height: 1 };
-const wall = { door: 1, ds: 2, c: [200, 100, 200, 200], getFlag: () => lock,
+const wall = { door: 1, ds: 2, c: [200, 100, 200, 200], flags: { [DATA_SCOPE]: { [LOCK]: lock } },
   async update({ ds }) { this.ds = ds; return this; } };
 const card = { actorIds: [token.actorId], typeId: "engineering", level: 4 };
 const scene = { grid: { size: 100 }, walls: new Map([[id("w"), wall]]), tokens: new Map([[id("t"), token]]) };
@@ -23,15 +24,23 @@ globalThis.CONST = { WALL_DOOR_TYPES: { NONE: 0, DOOR: 1, SECRET: 2 },
   WALL_DOOR_STATES: { CLOSED: 0, OPEN: 1, LOCKED: 2 } };
 globalThis.foundry = { utils: { randomID: () => id("p") } };
 globalThis.game = { i18n: { localize: key => key }, user: gm, users: { activeGM: gm }, settings: { get(scope, name) {
-  assert.equal(scope, ID);
+  assert.equal(scope, DATA_SCOPE);
   if (name === PRESETS) return savedPresets;
   return name === TYPES ? [{ id: "engineering", name: "Engineering" }] : name === REGISTRY ? [id("c")] : [];
 }, async set(scope, name, value) {
-  assert.equal(scope, ID);
+  assert.equal(scope, DATA_SCOPE);
   assert.equal(name, PRESETS);
   savedPresets = value;
-} }, journal: new Map([[id("c"), { getFlag: () => card }]]),
+} }, journal: new Map([[id("c"), { flags: { [DATA_SCOPE]: { [CARD]: card } } }]]),
   scenes: new Map([[id("s"), scene]]), actors: new Map([[token.actorId, actor]]) };
+
+test("load runtime templates under the renamed manifest while preserving world storage keys", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../module.json", import.meta.url), "utf8"));
+  assert.equal(manifest.id, ID);
+  assert.equal(template("credential"), "modules/holosuite-keycards/templates/credential.hbs");
+  assert.equal(DATA_SCOPE, "holosuite-security-cards");
+  assert.equal(lockOf(wall), lock);
+});
 
 test("authenticate requests using the User operation sender, not claimed payload identity", () => {
   const patch = { flags: { [ID]: { [REQUEST]: JSON.stringify({ ...request, userId: user.id }) } } };
@@ -91,7 +100,7 @@ test("serialize concurrent scans, open once, and close directly to the locked st
   assert.equal(wall.ds, 1);
   assert.equal(await authorize({ ...request, action: "close" }, user), "Closed");
   assert.equal(wall.ds, 2);
-  assert.equal(wall.getFlag(ID, LOCK), lock);
+  assert.equal(lockOf(wall), lock);
 });
 
 test("save reusable presets and apply a snapshot only to unique existing doors", async () => {
@@ -109,12 +118,57 @@ test("save reusable presets and apply a snapshot only to unique existing doors",
       return values;
     } };
   assert.equal(await applyPreset(preset.id, targetScene, ["door", "solid", "deleted", "door"]), 1);
-  assert.deepEqual(updates, [{ _id: "door", ds: 2, flags: { [ID]: { [LOCK]: {
+  assert.deepEqual(updates, [{ _id: "door", ds: 2, flags: { [DATA_SCOPE]: { [LOCK]: {
     enabled: true, acceptedTypeIds: ["engineering"], minimumClearance: 4, autoRelock: false
   } } } }]);
   await savePreset(preset.id, "Engineering 5", { ...rules, minimumClearance: 5 });
   assert.equal(presets()[0].id, preset.id);
   await deletePreset(preset.id);
-  assert.equal(updates[0].flags[ID][LOCK].minimumClearance, 4);
+  assert.equal(updates[0].flags[DATA_SCOPE][LOCK].minimumClearance, 4);
   await assert.rejects(applyPreset(preset.id, targetScene, ["door"]), /InvalidDoor/);
+});
+
+test("door scanning uses the wallet and waits for a card from the current token", async () => {
+  foundry.applications = {
+    api: { ApplicationV2: class {}, HandlebarsApplicationMixin: base => base },
+    handlebars: { loadTemplates: async () => {} }
+  };
+  globalThis.window = { innerWidth: 1024, innerHeight: 768 };
+  const presentingActor = { ...actor, name: "Engineer" };
+  const presentingToken = { id: id("t"), name: presentingActor.name, actor: presentingActor,
+    document: { ...token, actor: presentingActor } };
+  const secondActorId = id("b");
+  const secondActor = { ...actor, name: "Visitor" };
+  const secondToken = { id: id("v"), name: secondActor.name, actor: secondActor,
+    document: { ...token, actorId: secondActorId, actor: secondActor } };
+  const checkpoint = { ...scene, id: id("s"), walls: new Map() };
+  const target = { ...wall, id: id("w"), parent: checkpoint };
+  checkpoint.walls.set(target.id, target);
+  globalThis.canvas = { scene: checkpoint, tokens: { controlled: [presentingToken, secondToken] } };
+  game.actors.set(secondActorId, secondActor);
+  const stored = game.journal.get(id("c"));
+  stored.flags[DATA_SCOPE][CARD].name = "Engineering";
+  stored.testUserPermission = () => true;
+  game.user = user;
+  try {
+    const { ScannerApp } = await import("../scripts/scanner.mjs");
+    const { WalletApp } = await import("../scripts/wallet.mjs");
+    const scanner = new ScannerApp(target, [presentingToken, secondToken], {});
+    assert.equal(ScannerApp.PARTS, WalletApp.PARTS);
+    const initial = await scanner._prepareContext();
+    assert.deepEqual(initial.faces.map(face => face.name), ["Engineering"]);
+    assert.equal(initial.selectedCard, undefined);
+    assert.equal(initial.canUpload, undefined);
+    scanner.pinnedId = id("c");
+    assert.equal((await scanner._prepareContext()).selectedCard?.id, id("c"));
+
+    scanner.tokenId = secondToken.id;
+    const otherToken = await scanner._prepareContext();
+    assert.equal(otherToken.token.id, secondToken.id);
+    assert.deepEqual(otherToken.faces, []);
+    assert.equal(scanner.pinnedId, undefined);
+  } finally {
+    game.user = gm;
+    game.actors.delete(secondActorId);
+  }
 });
