@@ -4,9 +4,7 @@ Give players keycards they can scan at locked doors in Foundry VTT. Supports Fou
 
 ## Install
 
-In Foundry Setup, open **Add-on Modules → Install Module** and paste the [Keycards manifest URL](https://github.com/Thuurvdv/HoloSuite-Keycards/releases/latest/download/module.json) into the **Manifest URL** field. Enable Keycards and HoloSuite Core in your world.
-
-For a manual install, extract the release ZIP into `Data/modules` so the manifest is at `Data/modules/holosuite-keycards/module.json`.
+In Foundry Setup, go to **Add-on Modules → Install Module** and search for **HoloSuite Keycards**. Install it, then enable Keycards and HoloSuite Core in your world.
 
 ## Set up a locked door
 
