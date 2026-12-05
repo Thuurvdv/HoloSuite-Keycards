@@ -1,11 +1,23 @@
-<svg class="hsc-card-face" data-card-face viewBox="0 0 320 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="--hsc-card-accent: {{accent}}">
-  <rect width="320" height="196" class="hsc-card-base"/>
-  <path d="M56 196C139 73 226 108 320 19V64C225 140 155 135 100 196Z" fill="#182325" opacity=".48"/>
-  <path d="M87 196C154 100 246 117 320 51M100 196C160 113 251 123 320 60M113 196C178 121 258 127 320 71M240 0C230 45 198 67 151 81M259 0C247 48 215 72 171 88M280 0C268 53 234 78 192 95" fill="none" stroke="#f1f8f2" stroke-opacity=".25"/>
-  <path d="M0 150C45 125 86 124 134 111M0 160C45 135 87 133 122 124M0 170C37 150 72 148 107 139" fill="none" stroke="#f1f8f2" stroke-opacity=".37"/>
-  <image width="320" height="196" preserveAspectRatio="xMidYMid slice" data-face-artwork {{#if image}}href="{{image}}"{{else}}hidden{{/if}}/>
+<svg class="hsc-card-face" data-card-face data-card-font="{{font}}" {{#if image}}data-custom-artwork{{/if}}
+  viewBox="0 0 320 196" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="--hsc-card-accent: {{accent}}">
+  <image x="{{artwork.x}}" y="{{artwork.y}}" width="{{artwork.width}}" height="{{artwork.height}}" overflow="hidden"
+    preserveAspectRatio="xMidYMid {{#if artwork.contain}}meet{{else}}slice{{/if}}" data-face-artwork href="{{artwork.image}}"/>
+  <image x="{{profile.x}}" y="{{profile.y}}" width="{{profile.width}}" height="{{profile.height}}" overflow="hidden"
+    preserveAspectRatio="xMidYMid {{#if profile.contain}}meet{{else}}slice{{/if}}" data-face-profile {{#if profile.image}}href="{{profile.image}}"{{else}}hidden{{/if}}/>
   <rect x=".5" y=".5" width="319" height="195" rx="11" fill="none" stroke="#fff" stroke-opacity=".36"/>
   {{#each labels}}
-    <text x="{{x}}" y="{{y}}" class="hsc-face-label hsc-face-label--{{key}}" data-face-label="{{key}}" text-anchor="middle" dominant-baseline="middle" {{#unless visible}}hidden{{/unless}}>{{text}}</text>
+    <text x="{{x}}" y="{{y}}" class="hsc-face-label hsc-face-label--{{key}}" data-face-label="{{key}}"
+      style="--hsc-label-size: {{size}}px" text-anchor="{{anchor}}" dominant-baseline="middle" lengthAdjust="spacingAndGlyphs"
+      {{#if width}}textLength="{{width}}"{{/if}}
+      {{#if fit}}data-face-fit{{/if}} {{#unless shown}}hidden{{/unless}}>{{text}}</text>
   {{/each}}
+  {{#if designer}}
+    <g data-design-selection hidden>
+      <rect data-design-outline/>
+      <circle r="4.5" data-design-resize="left"/>
+      <circle r="4.5" data-design-resize="right"/>
+      <circle r="4.5" data-design-resize="top"/>
+      <circle r="4.5" data-design-resize="bottom"/>
+    </g>
+  {{/if}}
 </svg>

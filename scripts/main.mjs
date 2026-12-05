@@ -1,11 +1,12 @@
-import { gmAuthority, ID, owns, t } from "./constants.mjs";
+import { ID, owns, t } from "./constants.mjs";
 import { CredentialsApp } from "./apps.mjs";
 import { WalletApp } from "./wallet.mjs";
 import { ScannerApp } from "./scanner.mjs";
-import { cards, registerSettings, reconcileOwnership, types, watchCards } from "./store.mjs";
+import { openCredentialPicker, openScanWallet, refreshCredentialPicker } from "./credential-picker.mjs";
+import { cards, registerSettings, refreshCatalog, types, watchCards } from "./store.mjs";
 import { checkActorKeycard } from "./authorization.mjs";
 import { installDoorControls, loadReader, registerDoorHooks } from "./doors.mjs";
-import { requestTerminalScan, startTransport } from "./transport.mjs";
+import { requestTerminalAction, requestTerminalScan, startTransport } from "./transport.mjs";
 import { watchDoorReferences } from "./references.mjs";
 
 let app;
@@ -16,6 +17,7 @@ function start(api) {
   if (started || !api?.registerApp) return;
   started = true;
   api.registerApp({ id: ID, title: t("Launcher"), description: t("LauncherDescription"),
+    brandingHeader: { textFields: { walletTitle: { label: t("WalletTitle"), placeholder: t("Title") } } },
     icon: "fa-solid fa-id-card", playerVisible: true, premium: false, open: () => {
       app ??= game.user.isGM ? new CredentialsApp() : new WalletApp();
       if (app.rendered) { app.bringToFront(); return app; }
@@ -29,12 +31,16 @@ function start(api) {
         cards: cards(actor.id).map(({ id, name, type, level }) => ({ id, name, type, level })) }))
       .filter(actor => actor.cards.length).sort((a, b) => a.actorName.localeCompare(b.actorName)),
     checkActorKeycard,
-    requestTerminalScan
+    requestTerminalScan,
+    requestTerminalAction,
+    openCredentialPicker,
+    openScanWallet
   };
   Hooks.on(`${ID}.changed`, () => {
     if (app?.rendered && !game.user.isGM) void app.render();
     if (game.user.isGM && app?.tab === "assignments") void app.refreshReferences()?.catch(error => console.error(ID, error));
     void scanner?.refresh()?.catch(error => console.error(ID, error));
+    void refreshCredentialPicker()?.catch(error => console.error(ID, error));
   });
   startTransport();
   registerDoorHooks();
@@ -62,9 +68,7 @@ function start(api) {
   Hooks.on("updateWall", refreshScanner);
   Hooks.on("deleteWall", refreshScanner);
   Hooks.on("canvasTearDown", () => { void scanner?.close(); scanner = null; });
-  const reconcile = () => {
-    if (gmAuthority()?.id === game.user.id) void reconcileOwnership().catch(error => console.error(ID, error));
-  };
+  const reconcile = () => { void refreshCatalog().catch(error => console.error(ID, error)); };
   reconcile();
   Hooks.on("userConnected", reconcile);
 }

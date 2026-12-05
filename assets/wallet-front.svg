@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 344 110"
+   version="1.1"
+   id="svg2"
+   sodipodi:docname="wallet-front.svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <title
+     id="title2">Wallet Front</title>
+  <defs
+     id="defs2" />
+  <sodipodi:namedview
+     id="namedview2"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="4.7906977"
+     inkscape:cx="131.19175"
+     inkscape:cy="76.084951"
+     inkscape:window-width="3440"
+     inkscape:window-height="1369"
+     inkscape:window-x="2552"
+     inkscape:window-y="156"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg2" />
+  <path
+     d="M1 1Q11 11 32 11H312Q333 11 343 1V89Q343 109 323 109H21Q1 109 1 89Z"
+     fill="#202a2d"
+     stroke="#58686a"
+     id="path1" />
+  <path
+     d="M7 12V88Q7 103 22 103H322Q337 103 337 88V12"
+     fill="none"
+     stroke="#788686"
+     stroke-opacity=".58"
+     stroke-dasharray="2 3"
+     id="path2" />
+  <metadata
+     id="metadata2">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:creator>
+          <cc:Agent>
+            <dc:title>Mage Tower Studios</dc:title>
+          </cc:Agent>
+        </dc:creator>
+        <dc:title>Wallet Front</dc:title>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+</svg>

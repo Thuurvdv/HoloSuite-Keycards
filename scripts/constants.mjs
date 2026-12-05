@@ -5,7 +5,6 @@ export const DATA_SCOPE = "holosuite-security-cards";
 export const LOCK = "holoLock";
 export const CARD = "credential";
 export const TYPES = "accessTypes";
-export const PRESETS = "lockPresets";
 export const REGISTRY = "credentialRegistry";
 export const REQUEST = "scanRequest";
 export const RESPONSE = "scanResponse";
@@ -19,6 +18,7 @@ export const dataFlag = (document, name) => document?.flags?.[DATA_SCOPE]?.[name
 export const lockOf = wall => isDoor(wall) ? dataFlag(wall, LOCK) : undefined;
 export const secured = wall => lockOf(wall)?.enabled === true && wall.ds === CONST.WALL_DOOR_STATES.LOCKED;
 export const validLevel = value => Number.isInteger(value) && value >= 0 && value <= 10;
+export const validImagePath = image => !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(image) || /^https?:\/\//i.test(image);
 export const template = name => `${PATH}/templates/${name}.hbs`;
 export const currentAssetPath = path => path.replace(new RegExp(`^(/?modules/)${DATA_SCOPE}/`), `$1${ID}/`);
 export const render = (...args) => (foundry.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate)(...args);

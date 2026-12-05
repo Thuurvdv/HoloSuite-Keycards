@@ -1,5 +1,6 @@
-import { CARD, dataFlag, gmAuthority, lockOf, owns, secured, validLevel } from "./constants.mjs";
-import { cardDocument, typeExists } from "./store.mjs";
+import { gmAuthority, lockOf, owns, secured, validLevel } from "./constants.mjs";
+import { credentialRecord, registeredHierarchy, types, walletClearances } from "./store.mjs";
+import { accessClearances } from "./hierarchy.mjs";
 import { actorHasCredential } from "./inventory.mjs";
 
 export function withinReach(scene, token, wall) {
@@ -18,9 +19,11 @@ export function withinReach(scene, token, wall) {
   return Math.hypot(gapX, gapY) <= grid;
 }
 
-export function tokenEligible(user, scene, token, wall) {
-  const actor = game.actors.get(token?.actorId);
-  if (!token || (!user.isGM && token.hidden) || !owns(actor, user) || !owns(token.actor, user)) return false;
+function canPresentToken(user, token) {
+  return !!token && (user.isGM || !token.hidden) && owns(game.actors.get(token.actorId), user) && owns(token.actor, user);
+}
+
+function tokenInReach(user, scene, token, wall) {
   // Foundry v14 can place tokens and doors on different floors at the same coordinates.
   if (typeof wall.includedInLevel === "function") {
     const level = user.viewedLevel;
@@ -29,18 +32,34 @@ export function tokenEligible(user, scene, token, wall) {
   return withinReach(scene, token, wall);
 }
 
+export function tokenEligible(user, scene, token, wall) {
+  return canPresentToken(user, token) && tokenInReach(user, scene, token, wall);
+}
+
 export function checkCredential(card, actorId, lock) {
   if (!actorHasCredential(card, actorId)) return "Unassigned";
-  if (!lock.acceptedTypeIds?.includes(card.typeId) || !typeExists(card.typeId)) return "WrongType";
-  if (!validLevel(card.level) || !validLevel(lock.minimumClearance) || card.level < lock.minimumClearance) {
-    return "LowClearance";
+  const knownTypes = new Set(types().map(type => type.id));
+  const clearances = accessClearances(card, card.id && registeredHierarchy(), id => knownTypes.has(id));
+  return checkClearances(clearances, lock);
+}
+
+function checkClearances(clearances, lock) {
+  let matchesType = false;
+  for (const [typeId, level] of clearances) {
+    if (!lock.acceptedTypeIds?.includes(typeId)) continue;
+    if (validLevel(level) && validLevel(lock.minimumClearance) && level >= lock.minimumClearance) return "Granted";
+    matchesType = true;
   }
-  return "Granted";
+  return matchesType ? "LowClearance" : "WrongType";
 }
 
 export function checkActorKeycard(user, actorId, cardId, lock) {
   if (!user?.active || !owns(game.actors.get(actorId), user)) return "Unassigned";
-  return checkCredential(dataFlag(cardDocument(cardId), CARD), actorId, lock);
+  if (!game.user.isGM) {
+    const clearances = game.user.id === user.id && walletClearances(actorId, cardId);
+    return Array.isArray(clearances) ? checkClearances(clearances.filter(Array.isArray), lock) : "Unassigned";
+  }
+  return checkCredential(credentialRecord(cardId), actorId, lock);
 }
 
 export async function authorize(request, user) {
@@ -53,16 +72,19 @@ export async function authorize(request, user) {
     || user.viewedScene !== sceneId) return "DoorUnavailable";
   if (!user.can("WALL_DOORS") || (game.paused && !user.isGM)) return "CannotInteract";
   const token = scene.tokens.get(tokenId);
-  if (!tokenEligible(user, scene, token, wall)) return "NoToken";
+  if (!canPresentToken(user, token)) return "NoToken";
+  const result = action !== "close" && secured(wall)
+    ? checkCredential(credentialRecord(cardId), token.actorId, lock)
+    : "DoorUnavailable";
+  // Report the card mismatch even when the presenting token also fails the reach check.
+  if (result === "WrongType") return result;
+  if (!tokenInReach(user, scene, token, wall)) return "NoToken";
   const states = CONST.WALL_DOOR_STATES;
   if (action === "close") {
     if (wall.ds !== states.OPEN || !lock.autoRelock) return "DoorUnavailable";
     const updated = await wall.update({ ds: states.LOCKED });
     return updated?.ds === states.LOCKED ? "Closed" : "DoorUnavailable";
   }
-  if (!secured(wall)) return "DoorUnavailable";
-  const card = dataFlag(cardDocument(cardId), CARD);
-  const result = checkCredential(card, token.actorId, lock);
   if (result !== "Granted") return result;
   const updated = await wall.update({ ds: states.OPEN });
   return updated?.ds === states.OPEN ? "Granted" : "DoorUnavailable";

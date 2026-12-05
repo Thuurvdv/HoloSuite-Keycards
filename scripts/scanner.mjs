@@ -1,12 +1,11 @@
 import { ID, lockOf, secured, t } from "./constants.mjs";
-import { cards, types } from "./store.mjs";
+import { cards } from "./store.mjs";
 import { eligibleTokens } from "./doors.mjs";
 import { requestDoor } from "./transport.mjs";
-import { classificationStyle } from "./classifications.mjs";
 import { choices, loadSecurityTemplates } from "./security-window.mjs";
-import { WalletApp, walletFaces } from "./wallet.mjs";
+import { ScanWalletApp, walletFaces } from "./wallet.mjs";
 
-export class ScannerApp extends WalletApp {
+export class ScannerApp extends ScanWalletApp {
   static DEFAULT_OPTIONS = { id: "hsc-scanner", window: { title: "HOLOSECURITY.Checkpoint" } };
 
   constructor(wall, tokens, event) {
@@ -32,29 +31,18 @@ export class ScannerApp extends WalletApp {
       if (available && !this.busy) this.result = undefined;
       this.pinnedId = undefined;
     }
-    const access = types();
-    const requirements = [...new Set(lock?.acceptedTypeIds ?? [])].map(id => {
-      const type = access.find(option => option.id === id);
-      return { ...classificationStyle(id, type), name: type?.name ?? t("Unavailable") };
-    });
     const result = available || scanned ? this.result : "DoorUnavailable";
-    return { scanner: true, wall: this.wall.id.slice(-6).toUpperCase(), tokens: choices(tokens.map(item => ({
+    return { scanner: true, wall: this.wall.id.slice(-6).toUpperCase(), presenters: choices(tokens.map(item => ({
       id: item.id, name: item.name === item.actor.name ? item.name
         : t("ActorAndToken", { actor: item.actor.name, token: item.name })
-    })), this.tokenId), multipleTokens: tokens.length > 1, checkpointName: lock?.label,
-    requirements, level: lock?.minimumClearance,
+    })), this.tokenId), presenterLabel: tokens.length > 1 ? t("PresentedBy") : undefined, checkpointName: lock?.label,
+    requirements: this.requirementLabels(lock?.acceptedTypeIds ?? []), level: lock?.minimumClearance,
     reason: result ? t(result) : "", available, faces, selectedCard, token, result, scanned };
   }
 
   selectCard(id, name) {
-    this.pinnedId = id;
     this.result = undefined;
-    const form = this.element.querySelector(".hsc-scanner");
-    const scan = form.querySelector("[data-scan-button]");
-    const status = form.querySelector("[role=status]");
-    scan.disabled = false;
-    status.classList.remove("is-denied");
-    status.textContent = t("ScanCardReady", { name });
+    super.selectCard(id, name);
   }
 
   refresh() {
@@ -70,8 +58,8 @@ export class ScannerApp extends WalletApp {
     super._onRender(context, options);
     const form = this.element.querySelector(".hsc-scanner");
     const fields = form.querySelector("[data-scanner-fields]");
-    form.elements.token?.addEventListener("change", () => {
-      this.tokenId = form.elements.token.value;
+    form.elements.presenter?.addEventListener("change", () => {
+      this.tokenId = form.elements.presenter.value;
       this.pinnedId = undefined;
       this.result = null;
       void this.render();

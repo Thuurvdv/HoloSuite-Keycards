@@ -1,29 +1,48 @@
-import { gmAuthority, ID, REQUEST, RESPONSE } from "./constants.mjs";
-import { authorize } from "./authorization.mjs";
+import { gmAuthority, ID, REQUEST, RESPONSE, validLevel } from "./constants.mjs";
+import { authorize, checkActorKeycard } from "./authorization.mjs";
 
 const pending = new Map();
 const recent = new Map();
 const queues = new Map();
 const timeout = 8000;
 const lifetime = 20000;
+const messageLimit = 512;
+const credentialScanLimit = 4096;
 const validId = id => typeof id === "string" && /^[a-zA-Z0-9]{16}$/.test(id);
 const responseCodes = new Set(["Granted", "Closed", "DoorUnavailable", "CannotInteract", "NoGM",
   "NoToken", "Unassigned", "WrongType", "LowClearance", "RequestFailed", "TerminalUnavailable", "TerminalDenied"]);
 
-function parse(value) {
-  if (typeof value !== "string" || value.length > 512) return null;
+function parse(value, limit = messageLimit) {
+  if (typeof value !== "string" || value.length > limit) return null;
   try { return JSON.parse(value); } catch { return null; }
+}
+
+export function validScanRequirements(requirements) {
+  const ids = requirements?.acceptedTypeIds;
+  return validLevel(requirements?.minimumClearance) && Array.isArray(ids) && ids.length > 0
+    && [...ids].every(id => typeof id === "string" && id.length > 0);
 }
 
 export function authenticatedRequest(user, changes, senderId, now = Date.now()) {
   if (senderId !== user.id || !user.active) return null;
-  const request = parse(changes.flags?.[ID]?.[REQUEST]);
+  const value = changes.flags?.[ID]?.[REQUEST];
+  const request = parse(value, credentialScanLimit);
   if (!request || !validId(request.id) || !Number.isSafeInteger(request.sent)
     || Math.abs(now - request.sent) > lifetime) return null;
+  if (request.action === "credential-scan") {
+    return validId(request.actorId) && validId(request.cardId) && validScanRequirements(request.requirements)
+      ? request : null;
+  }
+  if (value.length > messageLimit) return null;
   if (request.action === "terminal-scan") {
     const { terminalId, actorId, cardId } = request;
     return typeof terminalId === "string" && terminalId.length > 0 && terminalId.length <= 128
       && validId(actorId) && validId(cardId) ? request : null;
+  }
+  if (request.action === "terminal-action") {
+    const { terminalId, kind, targetId, actorId, cardId } = request;
+    return [terminalId, targetId].every(value => typeof value === "string" && value.length > 0 && value.length <= 128)
+      && ["camera", "utility"].includes(kind) && validId(actorId) && validId(cardId) ? request : null;
   }
   return [request.sceneId, request.wallId, request.tokenId].every(validId)
     && (request.action === "close" || (request.action === "scan" && validId(request.cardId))) ? request : null;
@@ -58,15 +77,27 @@ export function startTransport() {
     const run = async () => {
       if (gmAuthority()?.id !== game.user.id || Date.now() - request.sent > lifetime) return;
       let code;
-      try {
-        code = await (request.action === "terminal-scan" ? authorizeTerminal(request, user) : authorize(request, user));
-      }
+      try { code = await authorizeRequest(request, user); }
       catch (error) { console.error(ID, error); code = "RequestFailed"; }
       if (user.active) await user.setFlag(ID, RESPONSE, JSON.stringify({ id: request.id, code }));
     };
-    const result = request.action === "terminal-scan" ? run() : serializeWall(request.sceneId, request.wallId, run);
+    const result = request.action === "scan" || request.action === "close"
+      ? serializeWall(request.sceneId, request.wallId, run) : run();
     void result.catch(error => console.error(ID, error));
   });
+}
+
+function authorizeRequest(request, user) {
+  if (request.action === "credential-scan") {
+    return checkActorKeycard(user, request.actorId, request.cardId, request.requirements);
+  }
+  if (request.action === "terminal-scan") return authorizeTerminal(request, user);
+  if (request.action === "terminal-action") {
+    const terminal = game.modules.get("holosuite-terminal");
+    return terminal?.active && terminal.api?.authorizeKeycardAction?.(request.terminalId, request.kind, request.targetId,
+      user, request.actorId, request.cardId) || "TerminalUnavailable";
+  }
+  return authorize(request, user);
 }
 
 function authorizeTerminal(request, user) {
@@ -83,11 +114,21 @@ export function requestTerminalScan(terminalId, actorId, cardId) {
   return sendRequest({ action: "terminal-scan", terminalId, actorId, cardId });
 }
 
+export function requestTerminalAction(terminalId, kind, targetId, actorId, cardId) {
+  return sendRequest({ action: "terminal-action", terminalId, kind, targetId, actorId, cardId });
+}
+
+export function requestCredentialScan(actorId, cardId, requirements) {
+  return sendRequest({ action: "credential-scan", actorId, cardId, requirements });
+}
+
 function sendRequest(fields) {
   const gm = gmAuthority();
   if (!gm) return Promise.resolve("NoGM");
   const id = foundry.utils.randomID();
-  const request = { ...fields, id, sent: Date.now() };
+  const request = JSON.stringify({ ...fields, id, sent: Date.now() });
+  const limit = fields.action === "credential-scan" ? credentialScanLimit : messageLimit;
+  if (request.length > limit) return Promise.resolve("RequestFailed");
   return new Promise(resolve => {
     const finish = code => {
       clearTimeout(timer);
@@ -96,7 +137,7 @@ function sendRequest(fields) {
     };
     const timer = setTimeout(() => finish("Timeout"), timeout);
     pending.set(id, { gm: gm.id, finish });
-    game.user.setFlag(ID, REQUEST, JSON.stringify(request)).catch(error => {
+    game.user.setFlag(ID, REQUEST, request).catch(error => {
       console.error(ID, error);
       finish("RequestFailed");
     });

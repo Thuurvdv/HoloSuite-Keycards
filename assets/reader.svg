@@ -1,7 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M12 6h40l6 6v40l-6 6H12l-6-6V12z" fill="#071923" stroke="#0b4958" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M12 6h40l6 6v40l-6 6H12l-6-6V12z" fill="none" stroke="#64efff" stroke-width="2"/>
-  <path d="M16 21h32v23H16z" fill="#153c48" stroke="#a8f8ff" stroke-width="2" stroke-linejoin="round"/>
-  <circle cx="25" cy="29" r="3" fill="#a8f8ff"/>
-  <path d="M20 38c0-6 10-6 10 0m5-9h8m-8 6h8m-8 5h5M26 12h12m-12 40h12" fill="none" stroke="#64efff" stroke-width="2" stroke-linecap="round"/>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 64 64"
+   version="1.1"
+   id="svg4"
+   sodipodi:docname="reader.svg"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <title
+     id="title5">Reader</title>
+  <defs
+     id="defs4" />
+  <sodipodi:namedview
+     id="namedview4"
+     pagecolor="#505050"
+     bordercolor="#eeeeee"
+     borderopacity="1"
+     inkscape:showpageshadow="0"
+     inkscape:pageopacity="0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#505050"
+     inkscape:zoom="3.2234126"
+     inkscape:cx="-38.313433"
+     inkscape:cy="22.801921"
+     inkscape:window-width="3440"
+     inkscape:window-height="1369"
+     inkscape:window-x="2552"
+     inkscape:window-y="156"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg4" />
+  <path
+     d="M12 6h40l6 6v40l-6 6H12l-6-6V12z"
+     fill="#071923"
+     stroke="#0b4958"
+     stroke-width="6"
+     stroke-linejoin="round"
+     id="path1" />
+  <path
+     d="M12 6h40l6 6v40l-6 6H12l-6-6V12z"
+     fill="none"
+     stroke="#64efff"
+     stroke-width="2"
+     id="path2" />
+  <path
+     d="M16 21h32v23H16z"
+     fill="#153c48"
+     stroke="#a8f8ff"
+     stroke-width="2"
+     stroke-linejoin="round"
+     id="path3" />
+  <ellipse
+     cx="25.077557"
+     cy="28.806107"
+     fill="#a8f8ff"
+     id="circle3"
+     rx="2.7673273"
+     ry="2.8836632"
+     style="stroke-width:0.941633" />
+  <path
+     d="m 20,38 c 0,-6 10,-6 10,0 m 5,-9 h 8 m -8,6 h 8 m -8,5 h 5 M 26,12 H 38 M 26,52 h 12"
+     fill="none"
+     stroke="#64efff"
+     stroke-width="2"
+     stroke-linecap="round"
+     id="path4"
+     style="display:none" />
+  <rect
+     style="fill:#37b7c3;stroke-width:4;stroke-linecap:square;stroke-miterlimit:0;stroke-dashoffset:6.4;paint-order:fill markers stroke;fill-opacity:1"
+     id="rect4"
+     width="14.425706"
+     height="2.4042842"
+     x="24.818419"
+     y="10.7805"
+     ry="1.2021421" />
+  <rect
+     style="fill:#37b7c3;stroke-width:4;stroke-linecap:square;stroke-miterlimit:0;stroke-dashoffset:6.4;paint-order:fill markers stroke;fill-opacity:1"
+     id="rect4-1"
+     width="14.425706"
+     height="2.4042842"
+     x="24.648529"
+     y="50.85141"
+     ry="1.2021421" />
+  <rect
+     style="fill:#37b7c3;stroke-width:3.61597;stroke-linecap:square;stroke-miterlimit:0;stroke-dashoffset:6.4;paint-order:fill markers stroke;fill-opacity:1"
+     id="rect4-8"
+     width="11.788749"
+     height="2.4042842"
+     x="33.869629"
+     y="27.922443"
+     ry="1.2021421" />
+  <rect
+     style="fill:#37b7c3;stroke-width:3.39512;stroke-linecap:square;stroke-miterlimit:0;stroke-dashoffset:6.4;paint-order:fill markers stroke;fill-opacity:1"
+     id="rect4-8-7"
+     width="10.392713"
+     height="2.4042842"
+     x="33.897697"
+     y="32.11055"
+     ry="1.2021421" />
+  <rect
+     style="fill:#37b7c3;stroke-width:3.39512;stroke-linecap:square;stroke-miterlimit:0;stroke-dashoffset:6.4;paint-order:fill markers stroke;fill-opacity:1"
+     id="rect4-8-7-1"
+     width="10.392713"
+     height="2.4042842"
+     x="33.991753"
+     y="36.216175"
+     ry="1.2021421" />
+  <ellipse
+     style="fill:#37b7c3;stroke-width:4;stroke-linecap:square;stroke-miterlimit:0;stroke-dashoffset:6.4;paint-order:fill markers stroke;fill-opacity:1"
+     id="path5"
+     transform="scale(1,-1)"
+     cx="25.206205"
+     cy="-36.917397"
+     rx="5.1963563"
+     ry="4.8085685" />
+  <metadata
+     id="metadata5">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:title>Reader</dc:title>
+        <dc:creator>
+          <cc:Agent>
+            <dc:title>Mage Tower Studios</dc:title>
+          </cc:Agent>
+        </dc:creator>
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
 </svg>

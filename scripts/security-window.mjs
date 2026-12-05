@@ -1,5 +1,6 @@
 import { template } from "./constants.mjs";
 import { cardImage } from "./images.mjs";
+import { fitCardText } from "./card-design.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const Base = HandlebarsApplicationMixin(ApplicationV2);
@@ -21,6 +22,10 @@ export class SecurityWindow extends Base {
 
   _onRender(context, options) {
     super._onRender(context, options);
+    for (const face of this.element.querySelectorAll("[data-card-face]")) fitCardText(face);
+    for (const image of this.element.querySelectorAll("[data-face-artwork], [data-face-profile]")) {
+      image.addEventListener("error", () => image.setAttribute("hidden", ""));
+    }
     for (const image of this.element.querySelectorAll("[data-card-image], [data-portrait-image]")) {
       image.addEventListener("error", () => { image.hidden = true; });
       if (image.getAttribute("src") && image.complete && !image.naturalWidth) image.hidden = true;

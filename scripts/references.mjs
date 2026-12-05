@@ -1,4 +1,5 @@
 import { DATA_SCOPE, lockOf, t, validLevel } from "./constants.mjs";
+import { accessClearances } from "./hierarchy.mjs";
 
 let byType;
 
@@ -29,16 +30,25 @@ function indexDoors() {
   return index;
 }
 
-export function compatibleDoors(card, accessTypeExists, viewedSceneId) {
-  if (!accessTypeExists || !validLevel(card.level)) return { count: 0, groups: [] };
+export function compatibleDoors(card, accessTypeExists, viewedSceneId, hierarchy) {
+  const clearances = accessClearances(card, hierarchy, accessTypeExists);
   byType ??= indexDoors();
-  let count = 0;
-  const groups = (byType.get(card.typeId) ?? []).flatMap(scene => {
-    const doors = scene.doors.filter(door => card.level >= door.level);
-    count += doors.length;
-    return doors.length ? [{ ...scene, doors, canLocate: scene.id === viewedSceneId }] : [];
-  });
-  return { count, groups };
+  const matches = new Map();
+  for (const [typeId, level] of clearances) {
+    if (!validLevel(level)) continue;
+    for (const scene of byType.get(typeId) ?? []) {
+      for (const door of scene.doors) {
+        if (level < door.level) continue;
+        if (!matches.has(scene.id)) matches.set(scene.id, { id: scene.id, name: scene.name, doors: new Map() });
+        matches.get(scene.id).doors.set(door.id, door);
+      }
+    }
+  }
+  const groups = [...matches.values()].sort((a, b) => a.name.localeCompare(b.name)).map(scene => ({
+    ...scene, canLocate: scene.id === viewedSceneId,
+    doors: [...scene.doors.values()].sort((a, b) => a.name.localeCompare(b.name))
+  }));
+  return { count: groups.reduce((count, group) => count + group.doors.length, 0), groups };
 }
 
 export function watchDoorReferences(onChange) {

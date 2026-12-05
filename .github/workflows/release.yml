@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate release manifest
+        id: meta
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync, statSync } from 'node:fs';
+
+          const manifest = JSON.parse(readFileSync('module.json', 'utf8'));
+          const { id, title, version } = manifest;
+          const tag = process.env.GITHUB_REF_NAME;
+          if (!/^v\d+\.\d+\.\d+$/.test(tag) || tag !== `v${version}`) {
+            throw new Error(`Tag ${tag} must match module.json version v${version}.`);
+          }
+
+          const zipName = `${id}-${tag}.zip`;
+          const repoUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}`;
+          const urls = {
+            url: repoUrl,
+            manifest: `${repoUrl}/releases/latest/download/module.json`,
+            download: `${repoUrl}/releases/download/${tag}/${zipName}`,
+          };
+          for (const [field, url] of Object.entries(urls)) {
+            if (manifest[field] !== url) throw new Error(`Set module.json ${field} to ${url}.`);
+          }
+
+          const files = [...manifest.esmodules, ...manifest.styles, ...manifest.languages.map(language => language.path), manifest.readme];
+          for (const file of files) {
+            if (!statSync(file).isFile()) throw new Error(`Missing module file ${file}.`);
+          }
+
+          appendFileSync(process.env.GITHUB_OUTPUT, `id=${id}\ntitle=${title}\nzip=${zipName}\n`);
+          JS
+
+      - name: Test module
+        run: node --test tests/*.test.mjs
+
+      - name: Package module
+        env:
+          MODULE_ID: ${{ steps.meta.outputs.id }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip }}
+        run: |
+          mkdir -p "release/$MODULE_ID"
+          cp -r assets lang scripts styles templates LICENSE README.md module.json "release/$MODULE_ID/"
+          cd release
+          zip -qr "$ZIP_NAME" "$MODULE_ID"
+          unzip -tq "$ZIP_NAME"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODULE_ID: ${{ steps.meta.outputs.id }}
+          MODULE_TITLE: ${{ steps.meta.outputs.title }}
+          ZIP_NAME: ${{ steps.meta.outputs.zip }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "release/$ZIP_NAME" "release/$MODULE_ID/module.json" \
+            --verify-tag --title "$MODULE_TITLE $GITHUB_REF_NAME" --generate-notes

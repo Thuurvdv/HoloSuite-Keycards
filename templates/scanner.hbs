@@ -2,6 +2,7 @@
   <h2>{{#if checkpointName}}{{checkpointName}}{{else}}{{localize "HOLOSECURITY.DoorNumber" id=wall}}{{/if}}</h2>
   {{#if requirements}}
     <div class="hsc-requirements">
+      {{#if presentingActorName}}<span>{{localize "HOLOSECURITY.ScanPresentingActor" name=presentingActorName}}</span>{{/if}}
       <span>{{localize "HOLOSECURITY.Minimum"}} {{level}}</span>
       <ul aria-label="{{localize "HOLOSECURITY.Accepted"}}">
         {{#each requirements}}
@@ -12,14 +13,14 @@
   {{/if}}
   {{#if available}}
     <fieldset class="hsc-fields hsc-reader-fields" data-scanner-fields>
-      {{#if multipleTokens}}
-        <label>{{localize "HOLOSECURITY.PresentedBy"}}
-          <select name="token">{{#each tokens}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+      {{#if presenterLabel}}
+        <label>{{presenterLabel}}
+          <select name="presenter">{{#each presenters}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
         </label>
       {{/if}}
       {{#if faces}}
         <button class="hsc-primary" type="submit" data-scan-button {{#unless selectedCard}}disabled{{/unless}}>{{localize "HOLOSECURITY.Scan"}}</button>
-      {{else}}<p class="hsc-empty">{{#if token}}{{localize "HOLOSECURITY.Empty"}}{{else}}{{localize "HOLOSECURITY.NoToken"}}{{/if}}</p>{{/if}}
+      {{else}}<p class="hsc-empty">{{#if emptyMessage}}{{emptyMessage}}{{else if token}}{{localize "HOLOSECURITY.Empty"}}{{else}}{{localize "HOLOSECURITY.NoToken"}}{{/if}}</p>{{/if}}
     </fieldset>
   {{/if}}
   <div class="hsc-status {{#if result}}{{#if scanned}}is-granted{{else}}is-denied{{/if}}{{/if}}" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">

@@ -1,5 +1,5 @@
-import { currentAssetPath, DATA_SCOPE, dataFlag, owns, t } from "./constants.mjs";
-import { cards, validImagePath } from "./store.mjs";
+import { currentAssetPath, DATA_SCOPE, dataFlag, owns, t, validImagePath } from "./constants.mjs";
+import { cards } from "./store.mjs";
 
 const IMAGE_OVERRIDES = "personalCardImages";
 const extensions = ["webp", "png", "jpg", "jpeg", "gif"];
@@ -13,7 +13,7 @@ export function cardImage(card) {
   return typeof image === "string" && image && validImagePath(image) ? currentAssetPath(image) : card.imagePath;
 }
 
-export async function uploadCardImage(file) {
+async function uploadCardImage(file) {
   if (!canUploadImage()) throw new Error(t("UploadPermission"));
   const extension = file.name.split(".").at(-1)?.toLowerCase();
   if (!file.size || !extensions.includes(extension)) throw new Error(t("InvalidUploadImage"));

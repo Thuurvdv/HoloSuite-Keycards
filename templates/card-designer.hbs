@@ -2,28 +2,70 @@
   {{#if face}}
     <form class="hsc-designer-form" data-form="design">
       <div class="hsc-designer-preview">
-        {{> hsc-card-face face}}
-        <p>{{localize "HOLOSECURITY.DesignHelp"}}</p>
+        {{> hsc-card-face face designer=true}}
       </div>
       <div class="hsc-designer-controls">
         <label>{{localize "HOLOSECURITY.DesignCard"}}<select name="designCard">
           {{#each cards}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
         </select></label>
+        <fieldset class="hsc-designer-labels" data-layout-controls>
+          <legend>{{localize "HOLOSECURITY.LayoutPresets"}}</legend>
+          <select data-layout-select aria-label="{{localize "HOLOSECURITY.SavedLayouts"}}"></select>
+          <div class="hsc-designer-image-actions" data-requires-layout>
+            <button type="button" data-command="applyLayout">{{localize "HOLOSECURITY.ApplyLayout"}}</button>
+            <button type="button" data-command="deleteLayout" title="{{localize "HOLOSECURITY.DeleteLayout"}}"
+              aria-label="{{localize "HOLOSECURITY.DeleteLayout"}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+          </div>
+          <input type="text" data-layout-name maxlength="60" aria-label="{{localize "HOLOSECURITY.LayoutName"}}"
+            placeholder="{{localize "HOLOSECURITY.LayoutName"}}">
+          <button type="button" data-command="saveLayout" title="{{localize "HOLOSECURITY.SaveLayoutHelp"}}">{{localize "HOLOSECURITY.SaveLayout"}}</button>
+        </fieldset>
         <label>{{localize "HOLOSECURITY.Image"}}<input name="image" maxlength="1024" value="{{face.imagePath}}"></label>
-        <div class="hsc-designer-actions">
-          <button type="button" data-command="browse">{{localize "HOLOSECURITY.Browse"}}</button>
-          {{#if canUpload}}
-            <button type="button">{{localize "HOLOSECURITY.UploadImage"}}</button>
-            <input type="file" accept="{{imageAccept}}" data-upload-image hidden>
-          {{/if}}
+        <input type="hidden" name="artworkX" value="{{face.artwork.x}}">
+        <input type="hidden" name="artworkY" value="{{face.artwork.y}}">
+        <input type="hidden" name="artworkWidth" value="{{face.artwork.width}}">
+        <input type="hidden" name="artworkHeight" value="{{face.artwork.height}}">
+        <input type="hidden" name="artworkContain" value="{{#if face.artwork.contain}}true{{/if}}">
+        <div class="hsc-designer-image-actions">
+          <button type="button" data-command="browse">{{localize "HOLOSECURITY.ChooseImage"}}</button>
+          <button type="button" data-command="clearImage" title="{{localize "HOLOSECURITY.ClearImage"}}"
+            aria-label="{{localize "HOLOSECURITY.ClearImage"}}"><i class="fa-solid fa-eraser" aria-hidden="true"></i></button>
         </div>
+        <fieldset class="hsc-designer-labels">
+          <legend>{{localize "HOLOSECURITY.ProfilePicture"}}</legend>
+          <input type="hidden" name="profileImage" value="{{face.profile.image}}">
+          <input type="hidden" name="profileWidth" value="{{face.profile.width}}">
+          <input type="hidden" name="profileHeight" value="{{face.profile.height}}">
+          <input type="hidden" name="profileContain" value="{{#if face.profile.contain}}true{{/if}}">
+          <div class="hsc-designer-image-actions">
+            <button type="button" data-command="browse" data-image-field="profileImage">{{localize "HOLOSECURITY.ChooseProfilePicture"}}</button>
+            <button type="button" data-command="clearImage" data-image-field="profileImage" title="{{localize "HOLOSECURITY.ClearProfilePicture"}}"
+              aria-label="{{localize "HOLOSECURITY.ClearProfilePicture"}}"><i class="fa-solid fa-eraser" aria-hidden="true"></i></button>
+          </div>
+          <div class="hsc-designer-label" data-profile-position {{#unless face.profile.image}}hidden{{/unless}}>
+            <span>{{localize "HOLOSECURITY.ProfilePosition"}}</span>
+            <input type="number" name="profileX" aria-label="{{localize "HOLOSECURITY.ProfilePositionX"}}" min="0" max="{{face.profile.maxX}}" value="{{face.profile.x}}" {{#unless face.profile.image}}disabled{{/unless}} required>
+            <input type="number" name="profileY" aria-label="{{localize "HOLOSECURITY.ProfilePositionY"}}" min="0" max="{{face.profile.maxY}}" value="{{face.profile.y}}" {{#unless face.profile.image}}disabled{{/unless}} required>
+          </div>
+        </fieldset>
+        <label>{{localize "HOLOSECURITY.CardFont"}}<select name="cardFont">
+          {{#each fonts}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select></label>
+        <label>{{localize "HOLOSECURITY.OptionalCardText"}}
+          <input type="text" name="customText" maxlength="{{cardTextLimit}}" value="{{face.customText}}">
+        </label>
         <fieldset class="hsc-designer-labels">
           <legend>{{localize "HOLOSECURITY.CardLabels"}}</legend>
           {{#each face.labels}}
-            <div class="hsc-designer-label">
-              <label><input type="checkbox" name="{{key}}Visible" {{#if visible}}checked{{/if}}> {{label}}</label>
-              <input type="number" name="{{key}}X" aria-label="{{localize "HOLOSECURITY.LabelX" label=label}}" title="{{localize "HOLOSECURITY.LabelX" label=label}}" min="0" max="{{../cardWidth}}" value="{{x}}" required>
-              <input type="number" name="{{key}}Y" aria-label="{{localize "HOLOSECURITY.LabelY" label=label}}" title="{{localize "HOLOSECURITY.LabelY" label=label}}" min="0" max="{{../cardHeight}}" value="{{y}}" required>
+            <div class="hsc-designer-label hsc-designer-text-label">
+              <input type="hidden" name="{{key}}Size" value="{{size}}">
+              <input type="hidden" name="{{key}}Width" value="{{width}}">
+              <label class="hsc-designer-visibility"><input type="checkbox" name="{{key}}Visible" {{#if visible}}checked{{/if}}> {{label}}</label>
+              <label>X <input type="number" name="{{key}}X" aria-label="{{localize "HOLOSECURITY.LabelX" label=label}}" min="0" max="{{../cardWidth}}" value="{{x}}" required></label>
+              <label>Y <input type="number" name="{{key}}Y" aria-label="{{localize "HOLOSECURITY.LabelY" label=label}}" min="0" max="{{../cardHeight}}" value="{{y}}" required></label>
+              <select name="{{key}}Anchor" data-label-anchor="{{key}}" aria-label="{{localize "HOLOSECURITY.LabelAlignment" label=label}}">
+                {{#each anchors}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+              </select>
             </div>
           {{/each}}
         </fieldset>

@@ -2,7 +2,8 @@ import { owns, t, template } from "./constants.mjs";
 import { cardFace } from "./card-design.mjs";
 import { canUploadImage, imageAccept, uploadPersonalCardImage } from "./images.mjs";
 import { cardView, loadSecurityTemplates, SecurityWindow } from "./security-window.mjs";
-import { cards } from "./store.mjs";
+import { cards, types } from "./store.mjs";
+import { classificationStyle } from "./classifications.mjs";
 
 export const walletFaces = credentials => credentials.map(card => cardFace(cardView(card)));
 
@@ -33,6 +34,7 @@ export class WalletApp extends SecurityWindow {
     const wallet = this.element.querySelector(".hsc-wallet-scroll");
     const slots = Array.from(wallet.querySelectorAll("[data-wallet-slot]"));
     const close = wallet.querySelector("[data-wallet-close]");
+    this.bindWalletDrag(wallet.querySelector("[data-wallet-drag]"));
     let hovered;
     let focused;
     let pinned = slots.find(slot => slot.dataset.walletSlot === this.pinnedId);
@@ -78,9 +80,6 @@ export class WalletApp extends SecurityWindow {
         pinned = this.pinnedId === slot.dataset.walletSlot ? slot : undefined;
         reveal();
       });
-      slot.querySelector("[data-face-artwork]").addEventListener("error", event => {
-        event.currentTarget.setAttribute("hidden", "");
-      });
       upload?.addEventListener("click", () => input.click());
       input?.addEventListener("change", () => {
         const file = input.files[0];
@@ -107,8 +106,45 @@ export class WalletApp extends SecurityWindow {
     if (options.isFirstRender) wallet.focus({ preventScroll: true });
   }
 
+  bindWalletDrag(handle) {
+    let drag;
+    handle.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      this.bringToFront();
+      handle.setPointerCapture(event.pointerId);
+      const { left, top } = this.position;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left, top };
+    });
+    handle.addEventListener("pointermove", event => {
+      if (drag?.id !== event.pointerId) return;
+      this.setPosition({ left: drag.left + event.clientX - drag.x, top: drag.top + event.clientY - drag.y });
+    });
+    handle.addEventListener("lostpointercapture", () => { drag = undefined; });
+  }
+
   async close(options) {
     this.pinnedId = undefined;
     return super.close(options);
+  }
+}
+
+export class ScanWalletApp extends WalletApp {
+  requirementLabels(typeIds = []) {
+    const access = new Map(types().map(type => [type.id, type]));
+    return [...new Set(typeIds)].map(id => {
+      const type = access.get(id);
+      return { ...classificationStyle(id, type), name: type?.name ?? t("Unavailable") };
+    });
+  }
+
+  selectCard(id, name) {
+    this.pinnedId = id;
+    const form = this.element.querySelector(".hsc-scanner");
+    const scan = form.querySelector("[data-scan-button]");
+    const status = form.querySelector("[role=status]");
+    scan.disabled = false;
+    status.classList.remove("is-denied");
+    status.textContent = t("ScanCardReady", { name });
   }
 }

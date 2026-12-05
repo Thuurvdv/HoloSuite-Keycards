@@ -1,45 +1,91 @@
-import { CARD, currentAssetPath, DATA_SCOPE, dataFlag, ID, LOCK, PATH, PRESETS, REGISTRY, TYPES, gmAuthority, isDoor, lockOf, owns, t, validLevel } from "./constants.mjs";
+import { CARD, currentAssetPath, DATA_SCOPE, dataFlag, ID, PATH, REGISTRY, TYPES, gmAuthority, lockOf, owns, t, validImagePath, validLevel } from "./constants.mjs";
 import { classificationStyle } from "./classifications.mjs";
 import { actorHasCredential, credentialActorIds, itemLink, resolveLinkedItem } from "./inventory.mjs";
-import { cardDesign } from "./card-design.mjs";
+import { cardDesign, layoutPreset } from "./card-design.mjs";
+import { accessClearances, cardBranch, cardHierarchy, MAX_CARD_LEVELS } from "./hierarchy.mjs";
+import { catalogRecords, finishLegacyMigration, loadCatalog, watchCatalog, writeCatalog } from "./catalog-storage.mjs";
 
-const defaults = ["security", "engineering", "medical", "administration", "general"];
-const cardClass = () => CONFIG.JournalEntry.documentClass;
-const registry = () => game.settings.get(DATA_SCOPE, REGISTRY);
-export const types = () => game.settings.get(DATA_SCOPE, TYPES).map(type => ({
-  ...type, name: type.name ?? t(`Type.${type.id}`), ...classificationStyle(type.id, type)
+// Generate seed IDs once so every client uses the same keys for the built-in types.
+const defaultTypeIds = {
+  security: "fUnFaPuV2gy7BX2m",
+  engineering: "vqtyTenEdfrYlyJe",
+  medical: "YUsZPFeTLU0Jl4Zc",
+  administration: "8mjz8uVfgAyocN8G",
+  general: "mh0pA3652TgjMA5C"
+};
+const defaultTypeKeys = new Map(Object.entries(defaultTypeIds).map(([key, id]) => [id, key]));
+const walletFlag = "wallet";
+const layoutsSetting = "cardLayouts";
+const typeEntries = () => game.settings.get(DATA_SCOPE, TYPES).map(type => ({
+  ...type,
+  id: Object.hasOwn(defaultTypeIds, type.id) ? defaultTypeIds[type.id] : type.id,
+  externalId: type.externalId ?? type.id.toLowerCase()
 }));
+export const types = () => typeEntries().map(type => {
+  const key = defaultTypeKeys.get(type.id) ?? type.id;
+  return { ...type, name: type.name ?? t(`Type.${key}`), ...classificationStyle(key, type) };
+});
 export const typeName = id => types().find(type => type.id === id)?.name ?? t("Unavailable");
 export const typeExists = id => types().some(type => type.id === id);
-export const presets = () => game.settings.get(DATA_SCOPE, PRESETS).slice().sort((a, b) => a.name.localeCompare(b.name));
 
 export function registerSettings() {
   game.settings.register(DATA_SCOPE, TYPES, { scope: "world", config: false, type: Array,
-    default: defaults.map(id => ({ id })), onChange: changed });
+    default: Object.entries(defaultTypeIds).map(([externalId, id]) => ({ id, externalId })), onChange: changed });
   game.settings.register(DATA_SCOPE, REGISTRY, { scope: "world", config: false, type: Array,
     default: [], onChange: changed });
-  game.settings.register(DATA_SCOPE, PRESETS, { scope: "world", config: false, type: Array, default: [] });
+  game.settings.register(DATA_SCOPE, layoutsSetting, { scope: "world", config: false, type: Array, default: [] });
 }
 
 function changed() {
   Hooks.callAll(`${ID}.changed`);
 }
 
-export function cardDocument(id) {
-  if (!registry().includes(id)) return undefined;
-  return game.journal.get(id);
+export function credentialRecord(id) {
+  return catalogRecords().find(card => card.id === id);
+}
+
+export function registeredHierarchy() {
+  return cardHierarchy(catalogRecords());
+}
+
+function walletRecords(actorId) {
+  const actors = actorId ? [game.actors.get(actorId)] : [...game.actors.values()];
+  const records = new Map();
+  for (const actor of actors) {
+    if (!owns(actor, game.user)) continue;
+    const wallet = dataFlag(actor, walletFlag);
+    if (!Array.isArray(wallet)) continue;
+    for (const card of wallet) {
+      if (typeof card?.name !== "string" || typeof card.id !== "string" || typeof card.image !== "string") continue;
+      const previous = records.get(card.id);
+      if (previous) previous.actorIds.push(actor.id);
+      else records.set(card.id, { ...card, actorIds: [actor.id] });
+    }
+  }
+  // Keep the wallet usable while the first GM migrates the old records.
+  for (const id of game.settings.get(DATA_SCOPE, REGISTRY)) {
+    if (records.has(id)) continue;
+    const doc = game.journal.get(id);
+    const card = dataFlag(doc, CARD);
+    if (!card || !doc.testUserPermission(game.user, "OBSERVER")) continue;
+    const actorIds = actors.filter(actor => owns(actor, game.user) && actorHasCredential(card, actor.id)).map(actor => actor.id);
+    if (actorIds.length) records.set(id, { ...card, id, actorIds, clearances: [[card.typeId, card.level]] });
+  }
+  return [...records.values()];
+}
+
+export function walletClearances(actorId, cardId) {
+  return walletRecords(actorId).find(card => card.id === cardId)?.clearances;
 }
 
 export function cards(actorId) {
   const access = new Map(types().map(type => [type.id, type]));
-  return registry().flatMap(id => {
-    const doc = game.journal.get(id);
-    const card = dataFlag(doc, CARD);
-    if (!card || !doc.testUserPermission(game.user, "OBSERVER")) return [];
-    if (actorId && !actorHasCredential(card, actorId)) return [];
+  const records = game.user.isGM ? catalogRecords() : walletRecords(actorId);
+  return records.flatMap(card => {
+    if (game.user.isGM && actorId && !actorHasCredential(card, actorId)) return [];
     const type = access.get(card.typeId);
     const imagePath = currentAssetPath(card.image || "");
-    return [{ ...card, id, actorIds: actorId && card.itemLink ? [actorId] : credentialActorIds(card),
+    return [{ ...card, actorIds: actorId && card.itemLink ? [actorId] : credentialActorIds(card),
       type: type?.name ?? t("Unavailable"), ...classificationStyle(card.typeId, type),
       imagePath, image: imagePath || `${PATH}/assets/reader.svg` }];
   }).sort((a, b) => a.name.localeCompare(b.name));
@@ -50,27 +96,22 @@ function requireGM() {
   if (gmAuthority()?.id !== game.user.id) throw new Error(t("ActiveGMOnly"));
 }
 
-function ownership(actorIds) {
-  const actors = actorIds.map(id => game.actors.get(id)).filter(Boolean);
-  return Object.fromEntries([["default", CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE],
-    ...game.users.filter(user => !user.isGM && actors.some(actor => owns(actor, user)))
-      .map(user => [user.id, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER])]);
-}
-
-function updateCard(doc, changes, next) {
-  const replacement = foundry.data?.operators?.ForcedReplacement;
-  const permissions = replacement ? replacement.create(next) : {
-    ...Object.fromEntries(Object.keys(doc.ownership).filter(id => !(id in next)).map(id => [`-=${id}`, null])),
-    ...next
-  };
-  return doc.update({ flags: { [DATA_SCOPE]: { [CARD]: changes } }, ownership: permissions });
-}
-
-// Serialize catalog mutations on the GM client. All authority comes from registered Journal documents.
+// Serialize catalog mutations and wallet synchronization on the active GM client.
 let edits = Promise.resolve();
+let catalogReady = false;
 function edit(operation) {
   requireGM();
-  const result = edits.then(() => {
+  const result = edits.then(async () => {
+    requireGM();
+    if (!catalogReady) {
+      await loadCatalog({ initialize: true });
+      requireGM();
+      if (game.settings.get(DATA_SCOPE, REGISTRY).length) {
+        await syncWallets();
+        await finishLegacyMigration();
+      }
+      catalogReady = true;
+    }
     requireGM();
     return operation();
   });
@@ -78,7 +119,40 @@ function edit(operation) {
   return result;
 }
 
-export const validImagePath = image => !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(image) || /^https?:\/\//i.test(image);
+async function syncWallets() {
+  const records = catalogRecords();
+  const hierarchy = cardHierarchy(records);
+  const knownTypes = new Set(types().map(type => type.id));
+  const wallets = new Map();
+  for (const card of records) {
+    const { id, name, description = "", image = "", level, typeId, design } = card;
+    const projection = { id, name, description, image, level, typeId, ...(design ? { design } : {}),
+      clearances: [...accessClearances(card, hierarchy, type => knownTypes.has(type))] };
+    for (const actorId of credentialActorIds(card)) {
+      const wallet = wallets.get(actorId) ?? [];
+      wallet.push(projection);
+      wallets.set(actorId, wallet);
+    }
+  }
+  const updates = [];
+  for (const actor of game.actors.values()) {
+    const current = dataFlag(actor, walletFlag) ?? [];
+    const next = wallets.get(actor.id) ?? [];
+    if (JSON.stringify(current) !== JSON.stringify(next)) {
+      updates.push({ _id: actor.id, [`flags.${DATA_SCOPE}.${walletFlag}`]: next });
+    }
+  }
+  if (updates.length) await CONFIG.Actor.documentClass.updateDocuments(updates);
+}
+
+async function saveRecords(records) {
+  await writeCatalog(records);
+  await syncWallets().catch(error => console.error(ID, error));
+}
+
+function replaceCard(card) {
+  return saveRecords(catalogRecords().map(current => current.id === card.id ? card : current));
+}
 
 export function saveCard(id, values) {
   return edit(async () => {
@@ -91,95 +165,135 @@ export function saveCard(id, values) {
     if (image !== undefined && !validImagePath(image)) {
       throw new Error(t("InvalidImage"));
     }
-    const doc = id ? cardDocument(id) : null;
-    if (id && !doc) throw new Error(t("Unavailable"));
-    const current = dataFlag(doc, CARD);
+    const current = id ? credentialRecord(id) : null;
+    if (id && !current) throw new Error(t("Unavailable"));
     const uuid = values.itemUuid;
     const linked = uuid && uuid !== current?.itemLink?.uuid
       ? itemLink(await resolveLinkedItem(uuid))
       : uuid === "" ? null : current?.itemLink ?? null;
-    const card = { name, description: String(values.description ?? "").trim().slice(0, 1000),
+    const card = { ...current, id: id || foundry.utils.randomID(), name, description: String(values.description ?? "").trim().slice(0, 1000),
       image: image ?? current?.image ?? "", typeId: values.typeId, level, actorIds: current?.actorIds ?? [], itemLink: linked };
     const design = current?.design ?? values.design;
-    if (design) card.design = cardDesign(design);
-    const next = ownership(credentialActorIds(card));
-    if (doc) {
-      await updateCard(doc, card, next);
-      return id;
-    }
-    const entry = await cardClass().create({
-      name: t("JournalName"), ownership: next, flags: { [DATA_SCOPE]: { [CARD]: card } }
-    });
-    if (!entry) throw new Error(t("Unavailable"));
-    try {
-      await game.settings.set(DATA_SCOPE, REGISTRY, [...registry(), entry.id]);
-    } catch (error) {
-      await entry.delete();
-      throw error;
-    }
-    return entry.id;
+    if (design) card.design = cardDesign(design, { stored: true });
+    if (current) await replaceCard(card);
+    else await saveRecords([...catalogRecords(), card]);
+    return card.id;
   });
 }
 
 export function saveCardDesign(id, artwork, design) {
   return edit(async () => {
-    const doc = cardDocument(id);
-    if (!dataFlag(doc, CARD)) throw new Error(t("Unavailable"));
+    const card = credentialRecord(id);
+    if (!card) throw new Error(t("Unavailable"));
     const image = String(artwork ?? "").trim().slice(0, 1024);
     if (!validImagePath(image)) throw new Error(t("InvalidImage"));
-    await doc.update({ flags: { [DATA_SCOPE]: { [CARD]: { image, design: cardDesign(design) } } } });
+    await replaceCard({ ...card, image, design: cardDesign(design) });
+  });
+}
+
+export const cardLayouts = () => game.settings.get(DATA_SCOPE, layoutsSetting);
+
+export function saveCardLayout(name, design) {
+  return edit(async () => {
+    const label = name.trim().slice(0, 60);
+    if (!label) throw new Error(t("LayoutNameRequired"));
+    const layouts = cardLayouts();
+    const current = layouts.find(layout => layout.name.toLowerCase() === label.toLowerCase());
+    const entry = { id: current?.id ?? foundry.utils.randomID(), name: label, design: layoutPreset(design) };
+    await game.settings.set(DATA_SCOPE, layoutsSetting, current
+      ? layouts.map(layout => layout.id === entry.id ? entry : layout) : [...layouts, entry]);
+    return entry.id;
+  });
+}
+
+export function deleteCardLayout(id) {
+  return edit(async () => {
+    await game.settings.set(DATA_SCOPE, layoutsSetting, cardLayouts().filter(layout => layout.id !== id));
   });
 }
 
 export function deleteCard(id) {
   return edit(async () => {
-    await cardDocument(id)?.delete();
-    await game.settings.set(DATA_SCOPE, REGISTRY, registry().filter(value => value !== id));
+    await saveRecords(catalogRecords().filter(card => card.id !== id));
+  });
+}
+
+export function setCardParent(id, parentId) {
+  return edit(async () => {
+    const hierarchy = registeredHierarchy();
+    const card = hierarchy.byId.get(id);
+    if (!card || (parentId !== null && !hierarchy.byId.has(parentId))) throw new Error(t("Unavailable"));
+    if (card.parentId === parentId) return;
+
+    const ancestors = new Set([id]);
+    let parent = hierarchy.byId.get(parentId);
+    while (parent) {
+      if (ancestors.has(parent.id)) throw new Error(t("CardHierarchyCycle"));
+      ancestors.add(parent.id);
+      parent = hierarchy.byId.get(parent.parentId);
+    }
+    for (const { level } of cardBranch(hierarchy, card)) {
+      if (level + ancestors.size - 1 > MAX_CARD_LEVELS) {
+        throw new Error(t("CardHierarchyLimit", { levels: MAX_CARD_LEVELS }));
+      }
+    }
+    await replaceCard({ ...card, parentId });
   });
 }
 
 export function assignCard(id, actorId, assigned) {
   return edit(async () => {
-    const doc = cardDocument(id);
-    const card = dataFlag(doc, CARD);
+    const card = credentialRecord(id);
     if (!card || (assigned && !game.actors.has(actorId))) throw new Error(t("Unavailable"));
     if (card.itemLink) throw new Error(t("InventoryManaged"));
     const actorIds = new Set(card.actorIds);
     if (assigned) actorIds.add(actorId);
     else actorIds.delete(actorId);
-    const ids = [...actorIds];
-    await updateCard(doc, { actorIds: ids }, ownership(ids));
+    await replaceCard({ ...card, actorIds: [...actorIds] });
   });
 }
 
-export function reconcileOwnership({ inventoryOnly = false } = {}) {
+export function reconcileOwnership() {
   return edit(async () => {
-    for (const id of registry()) {
-      const doc = cardDocument(id);
-      const card = dataFlag(doc, CARD);
-      if (!card || (inventoryOnly && !card.itemLink)) continue;
+    const records = catalogRecords();
+    const reconciled = records.map(card => {
       const actorIds = card.actorIds.filter(id => game.actors.has(id));
-      const next = ownership(credentialActorIds({ ...card, actorIds }));
-      if (actorIds.length !== card.actorIds.length || Object.keys(doc.ownership).some(id => !(id in next))
-        || Object.entries(next).some(([id, level]) => doc.ownership[id] !== level)) {
-        await updateCard(doc, { actorIds }, next);
-      }
-    }
+      return actorIds.length === card.actorIds.length ? card : { ...card, actorIds };
+    });
+    if (reconciled.some((card, index) => card !== records[index])) await writeCatalog(reconciled);
+    await syncWallets();
   });
+}
+
+export async function refreshCatalog() {
+  if (!game.user.isGM) return;
+  if (gmAuthority()?.id === game.user.id) return reconcileOwnership();
+  catalogReady = false;
+  await loadCatalog();
+  changed();
 }
 
 export function saveType(id, value) {
   return edit(async () => {
     const values = typeof value === "string" ? { name: value } : value;
     const name = String(values.name ?? "").trim().slice(0, 60);
-    const entries = game.settings.get(DATA_SCOPE, TYPES);
+    const entries = typeEntries();
+    const current = entries.find(type => type.id === id);
+    if (id && !current) throw new Error(t("Unavailable"));
     if (!name || types().some(type => type.id !== id && type.name.toLowerCase() === name.toLowerCase())) {
       throw new Error(t("InvalidType"));
     }
-    if (id && !typeExists(id)) throw new Error(t("Unavailable"));
+    const input = values.externalId == null ? undefined : String(values.externalId).trim().toLowerCase();
+    const fromName = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "");
+    const externalId = current ? input ?? current.externalId : input || fromName || "type";
+    if (!/^[a-z0-9_-]{1,60}$/.test(externalId)) throw new Error(t("InvalidExternalID"));
+    if (entries.some(type => type.id !== id && type.externalId.toLowerCase() === externalId)) {
+      throw new Error(t("DuplicateExternalID"));
+    }
     const typeId = id || foundry.utils.randomID();
-    const current = entries.find(type => type.id === id);
-    const entry = { ...current, id: typeId, name, ...classificationStyle(typeId, { ...current, ...values }) };
+    const style = classificationStyle(defaultTypeKeys.get(typeId) ?? typeId, { ...current, ...values });
+    const entry = { ...current, id: typeId, externalId, name, ...style };
     await game.settings.set(DATA_SCOPE, TYPES, id ? entries.map(type => type.id === id ? entry : type)
       : [...entries, entry]);
     return typeId;
@@ -188,13 +302,14 @@ export function saveType(id, value) {
 
 export function typeDependencies(id) {
   const terminal = game.modules?.get("holosuite-terminal");
+  const vending = game.modules?.get("holosuite-vending-machines");
   let doors = 0;
   for (const scene of game.scenes.contents) {
     doors += scene.walls.contents.filter(wall => lockOf(wall)?.acceptedTypeIds?.includes(id)).length;
   }
   return { cards: cards().filter(card => card.typeId === id).length, doors,
-    presets: presets().filter(preset => preset.typeId === id).length,
     terminal: Boolean(terminal?.active && terminal.api?.usesKeycardType?.(id)),
+    vending: Boolean(vending?.active && vending.api?.usesKeycardType?.(id)),
     lastType: types().length <= 1 };
 }
 
@@ -203,55 +318,16 @@ export function deleteType(id) {
     if (Object.values(typeDependencies(id)).some(Boolean)) {
       throw new Error(t("TypeInUse"));
     }
-    await game.settings.set(DATA_SCOPE, TYPES, game.settings.get(DATA_SCOPE, TYPES).filter(type => type.id !== id));
-  });
-}
-
-export function savePreset(id, name, { typeId, minimumClearance, autoRelock }) {
-  return edit(async () => {
-    name = name.trim().slice(0, 60);
-    const entries = presets();
-    if (!name || entries.some(preset => preset.id !== id && preset.name.toLowerCase() === name.toLowerCase())) {
-      throw new Error(t("InvalidPreset"));
-    }
-    if (!typeExists(typeId) || !validLevel(minimumClearance)) throw new Error(t("InvalidDoor"));
-    if (id && !entries.some(preset => preset.id === id)) throw new Error(t("Unavailable"));
-    const preset = { id: id || foundry.utils.randomID(), name, typeId, minimumClearance, autoRelock: !!autoRelock };
-    await game.settings.set(DATA_SCOPE, PRESETS, [...entries.filter(entry => entry.id !== preset.id), preset]);
-    return preset;
-  });
-}
-
-export function deletePreset(id) {
-  return edit(() => game.settings.set(DATA_SCOPE, PRESETS, presets().filter(preset => preset.id !== id)));
-}
-
-export function applyPreset(id, scene, ids) {
-  return edit(async () => {
-    const preset = presets().find(entry => entry.id === id);
-    if (!preset || !typeExists(preset.typeId) || !validLevel(preset.minimumClearance)) {
-      throw new Error(t("InvalidDoor"));
-    }
-    const updates = [...new Set(ids)].map(id => scene.walls.get(id)).filter(isDoor).map(wall => ({
-      _id: wall.id,
-      ds: CONST.WALL_DOOR_STATES.LOCKED,
-      flags: { [DATA_SCOPE]: { [LOCK]: {
-        enabled: true, acceptedTypeIds: [preset.typeId], minimumClearance: preset.minimumClearance,
-        autoRelock: preset.autoRelock
-      } } }
-    }));
-    if (!updates.length) throw new Error(t("Unavailable"));
-    const updated = await scene.updateEmbeddedDocuments("Wall", updates);
-    return updated.length;
+    await game.settings.set(DATA_SCOPE, TYPES, typeEntries().filter(type => type.id !== id));
   });
 }
 
 export function watchCards() {
-  for (const event of ["createJournalEntry", "updateJournalEntry", "deleteJournalEntry"]) {
-    Hooks.on(event, doc => { if (dataFlag(doc, CARD) || registry().includes(doc.id)) changed(); });
-  }
+  watchCatalog(changed);
   for (const event of ["createActor", "updateActor", "deleteActor", "createUser", "updateUser", "deleteUser"]) {
     Hooks.on(event, (_doc, changes) => {
+      if (event === "updateActor" && (dataFlag(changes, walletFlag) !== undefined
+        || changes?.[`flags.${DATA_SCOPE}.${walletFlag}`] !== undefined)) changed();
       if (["updateActor", "updateUser"].includes(event)
         && !Object.keys(changes ?? {}).some(key => /^(ownership|role|name|img)(\.|$)/.test(key))) return;
       changed();
@@ -265,7 +341,7 @@ export function watchCards() {
     queueMicrotask(() => {
       inventoryPending = false;
       changed();
-      if (gmAuthority()?.id === game.user.id) void reconcileOwnership({ inventoryOnly: true }).catch(console.error);
+      if (gmAuthority()?.id === game.user.id) void reconcileOwnership().catch(console.error);
     });
   };
   Hooks.on("createItem", inventoryChanged);

@@ -1,7 +1,7 @@
 {
   "id": "holosuite-keycards",
   "title": "HoloSuite Keycards",
-  "description": "Actor security credentials and electronic locks for native Foundry doors.",
+  "description": "Issue keycards to players and lock doors with card readers.",
   "version": "1.1.0",
   "compatibility": { "minimum": "12", "verified": "14", "maximum": "14" },
   "authors": [{ "name": "Mage Tower Studios", "email": "Magetowerfoundry@gmail.com" }],
@@ -9,5 +9,9 @@
   "styles": ["styles/security-cards.css"],
   "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
   "relationships": { "requires": [{ "id": "holosuite-core", "type": "module", "compatibility": { "minimum": "1.0.0" } }] },
+  "url": "https://github.com/Thuurvdv/HoloSuite-Keycards",
+  "manifest": "https://github.com/Thuurvdv/HoloSuite-Keycards/releases/latest/download/module.json",
+  "download": "https://github.com/Thuurvdv/HoloSuite-Keycards/releases/download/v1.1.0/holosuite-keycards-v1.1.0.zip",
+  "license": "GPL-3.0-or-later",
   "readme": "README.md"
 }

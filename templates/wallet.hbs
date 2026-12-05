@@ -1,9 +1,7 @@
-<section class="hsc-wallet-scroll" aria-label="{{localize "HOLOSECURITY.Title"}}" tabindex="-1">
+<section class="hsc-wallet-scroll" data-holosuite-branding="holosuite-keycards" aria-label="{{localize "HOLOSECURITY.Title"}}" tabindex="-1">
   <div class="hsc-wallet-body {{#if faces}}hsc-wallet-body--filled{{/if}}">
     {{#if faces}}
-      <svg class="hsc-wallet-back" viewBox="0 0 344 190" preserveAspectRatio="none" aria-hidden="true">
-        <rect x="1" y="1" width="342" height="188" rx="18" fill="#182022" stroke="#58686a" vector-effect="non-scaling-stroke"/>
-      </svg>
+      <div class="hsc-wallet-back" aria-hidden="true"></div>
     {{/if}}
     {{#each faces}}
       <div class="hsc-wallet-slot" data-wallet-slot="{{id}}">
@@ -20,17 +18,14 @@
             {{/if}}
           </div>
         </div>
-        <svg class="hsc-wallet-pocket" viewBox="0 0 344 22" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M1 1Q11 9 32 9H312Q333 9 343 1V22H1Z" fill="#283235"/>
-          <path d="M1 1Q11 9 32 9H312Q333 9 343 1" fill="none" stroke="#627071"/>
-        </svg>
+        <div class="hsc-wallet-pocket" aria-hidden="true"></div>
       </div>
     {{/each}}
     <div class="hsc-wallet-front">
-      <svg viewBox="0 0 344 110" aria-hidden="true">
-        <path d="M1 1Q11 11 32 11H312Q333 11 343 1V89Q343 109 323 109H21Q1 109 1 89Z" fill="#202a2d" stroke="#58686a"/>
-        <path d="M7 12V88Q7 103 22 103H322Q337 103 337 88V12" fill="none" stroke="#788686" stroke-opacity=".58" stroke-dasharray="2 3"/>
-        <text x="172" y="{{#if scanner}}33{{else if faces}}63{{else}}52{{/if}}" class="hsc-wallet-imprint" text-anchor="middle">{{localize "HOLOSECURITY.Title"}}</text>
+      <svg viewBox="0 0 344 110" aria-hidden="true" data-wallet-drag>
+        <foreignObject x="30" y="{{#if scanner}}20{{else if faces}}50{{else}}39{{/if}}" width="284" height="22">
+          <div class="hsc-wallet-imprint" data-holosuite-brand-text="walletTitle" data-holosuite-brand-fallback-name>{{localize "HOLOSECURITY.Title"}}</div>
+        </foreignObject>
         {{#unless scanner}}{{#unless faces}}<text x="172" y="75" class="hsc-wallet-empty" text-anchor="middle">{{empty}}</text>{{/unless}}{{/unless}}
       </svg>
       {{#unless scanner}}{{#unless faces}}<span class="hsc-sr-only">{{empty}}</span>{{/unless}}{{/unless}}
